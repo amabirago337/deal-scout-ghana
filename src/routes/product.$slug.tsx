@@ -314,7 +314,7 @@ function ProductPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {product.offers.map((offer, idx) => {
+              {product.offers.map((offer: VendorOffer, idx: number) => {
                 const isBest = idx === 0;
                 return (
                   <TableRow
