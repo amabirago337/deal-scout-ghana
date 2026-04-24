@@ -40,7 +40,7 @@ type ProductDetail = {
   category: string;
   description: string | null;
   image_url: string | null;
-  specs: Record<string, unknown>;
+  specs: Record<string, string>;
   offers: VendorOffer[];
   history: { date: string; price: number }[];
   deal: DealInfo | null;
@@ -127,7 +127,9 @@ const getProductDetail = createServerFn({ method: "GET" })
       category: product.category,
       description: product.description,
       image_url: product.image_url,
-      specs: (product.specs as Record<string, unknown>) ?? {},
+      specs: Object.fromEntries(
+        Object.entries((product.specs as Record<string, unknown>) ?? {}).map(([k, v]) => [k, String(v)])
+      ),
       offers,
       history: historySeries,
       deal,
