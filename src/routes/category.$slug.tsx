@@ -144,7 +144,7 @@ export const Route = createFileRoute("/category/$slug")({
 });
 
 function CategoryPage() {
-  const { category, products } = Route.useLoaderData();
+  const { category, products } = Route.useLoaderData() as { category: Category; products: ProductCardData[] };
   const copy = CATEGORY_COPY[category];
 
   return (
