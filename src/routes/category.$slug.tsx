@@ -156,7 +156,6 @@ function CategoryPage() {
       </nav>
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{copy.title}</h1>
       <p className="mt-2 text-sm text-muted-foreground sm:text-base">{copy.subtitle}</p>
-      <p className="mt-1 text-sm text-muted-foreground">
         {products.length} {products.length === 1 ? "product" : "products"} · sorted by price
       </p>
 
