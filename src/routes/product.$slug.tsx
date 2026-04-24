@@ -361,12 +361,16 @@ function ProductPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {product.offers.map((offer: VendorOffer, idx: number) => {
-                const isBest = idx === 0;
+              {product.offers.map((offer: VendorOffer) => {
+                const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
+                const stale = isStalePrice(offer.last_updated);
                 return (
                   <TableRow
                     key={offer.vendor_id}
-                    className={cn(isBest && "bg-primary/5 hover:bg-primary/10")}
+                    className={cn(
+                      isBest && "bg-primary/5 hover:bg-primary/10",
+                      !offer.in_stock && "opacity-60"
+                    )}
                   >
                     <TableCell className="py-4">
                       <div className="flex items-center gap-3">
@@ -382,7 +386,10 @@ function ProductPage() {
                               </Badge>
                             ) : null}
                             {!offer.in_stock ? (
-                              <Badge variant="outline" className="text-muted-foreground">
+                              <Badge
+                                variant="outline"
+                                className="border-destructive/40 text-destructive"
+                              >
                                 Out of stock
                               </Badge>
                             ) : null}
@@ -392,8 +399,15 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-semibold tabular-nums">{formatGHS(offer.price_ghs)}</div>
-                      {!isBest && bestOffer ? (
+                      <div
+                        className={cn(
+                          "font-semibold tabular-nums",
+                          !offer.in_stock && "line-through text-muted-foreground"
+                        )}
+                      >
+                        {formatGHS(offer.price_ghs)}
+                      </div>
+                      {!isBest && bestOffer && offer.price_ghs > bestOffer.price_ghs ? (
                         <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <TrendingUp className="h-3 w-3" />
                           +{formatGHS(offer.price_ghs - bestOffer.price_ghs)}
@@ -407,24 +421,39 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <TimeAgo iso={offer.last_updated} />
+                      <div className="flex flex-col gap-1">
+                        <TimeAgo iso={offer.last_updated} />
+                        {stale ? (
+                          <span
+                            className="inline-flex w-fit items-center gap-1 rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-warning"
+                            title={`Price hasn't updated in over ${STALE_PRICE_DAYS} days`}
+                          >
+                            <AlertTriangle className="h-3 w-3" />
+                            Stale
+                          </span>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
-                        asChild
+                        asChild={offer.in_stock}
                         variant={isBest ? "default" : "outline"}
                         size="sm"
                         disabled={!offer.in_stock}
                       >
-                        <a
-                          href={offer.product_url}
-                          target="_blank"
-                          rel="noopener noreferrer sponsored"
-                          onClick={() => trackClick(product.id, offer.vendor_id)}
-                        >
-                          Visit
-                          <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                        </a>
+                        {offer.in_stock ? (
+                          <a
+                            href={buildAffiliateUrl(offer)}
+                            target="_blank"
+                            rel="noopener noreferrer sponsored"
+                            onClick={(e) => trackClick(e, product.id, offer.vendor_id)}
+                          >
+                            Visit
+                            <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                          </a>
+                        ) : (
+                          <span>Unavailable</span>
+                        )}
                       </Button>
                     </TableCell>
                   </TableRow>
