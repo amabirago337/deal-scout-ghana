@@ -1,26 +1,204 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { formatGHS, formatPercent } from "@/lib/format";
+import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight } from "lucide-react";
 
-export const Route = createFileRoute("/")({
-  component: Index,
+const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
+  const [trending, stats, categoryCounts] = await Promise.all([
+    supabase
+      .from("deal_scores")
+      .select("product_id, current_best_price, avg_30d, discount_pct, label, products!inner(slug, name, brand, category, image_url)")
+      .eq("label", "great_deal")
+      .order("discount_pct", { ascending: false })
+      .limit(8),
+    Promise.all([
+      supabase.from("products").select("*", { count: "exact", head: true }),
+      supabase.from("vendors").select("*", { count: "exact", head: true }),
+      supabase.from("deal_scores").select("discount_pct").gt("discount_pct", 0),
+    ]),
+    supabase.from("products").select("category"),
+  ]);
+
+  const [pCount, vCount, scores] = stats;
+  const avgSavings = scores.data && scores.data.length > 0
+    ? scores.data.reduce((s, r) => s + Number(r.discount_pct), 0) / scores.data.length
+    : 0;
+
+  const counts: Record<string, number> = {};
+  categoryCounts.data?.forEach((r) => { counts[r.category] = (counts[r.category] || 0) + 1; });
+
+  return {
+    trending: trending.data ?? [],
+    stats: {
+      products: pCount.count ?? 0,
+      vendors: vCount.count ?? 0,
+      avgSavings,
+    },
+    categoryCounts: counts,
+  };
 });
 
-// IMPORTANT: Replace this placeholder. For sites with multiple pages (About, Services, Contact, etc.),
-// create separate route files (about.tsx, services.tsx, contact.tsx) — don't put all pages in this file.
-function PlaceholderIndex() {
+export const Route = createFileRoute("/")({
+  loader: () => getHomeData(),
+  component: HomePage,
+  head: () => ({
+    meta: [
+      { title: "PriceWise Ghana — Compare prices, find the best deals" },
+      { name: "description", content: "Compare phones, TVs, laptops, and appliances across Ghana's top vendors. Track prices and save more." },
+    ],
+  }),
+});
+
+const CATEGORIES = [
+  { slug: "phones", label: "Phones", Icon: Smartphone },
+  { slug: "tvs", label: "TVs", Icon: Tv },
+  { slug: "laptops", label: "Laptops", Icon: Laptop },
+  { slug: "audio", label: "Audio", Icon: Headphones },
+  { slug: "appliances", label: "Appliances", Icon: Refrigerator },
+] as const;
+
+function HomePage() {
+  const { trending, stats, categoryCounts } = Route.useLoaderData();
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div>
+      {/* HERO */}
+      <section className="relative overflow-hidden">
+        <div className="hero-glow absolute inset-0 -z-10" />
+        <div className="mx-auto max-w-4xl px-4 pb-16 pt-16 text-center sm:pt-24">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-surface/60 px-3 py-1 text-xs text-muted-foreground">
+            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+            Tracking {stats.products} products across {stats.vendors} vendors
+          </div>
+          <h1 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl md:text-6xl">
+            Find the <span className="text-primary">best price</span> on anything in Ghana.
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-balance text-base text-muted-foreground sm:text-lg">
+            Compare phones, TVs, laptops and appliances across Jumia, Compughana, Telefonika, Franko Trading and more — in seconds.
+          </p>
+
+          <form action="/search" method="get" className="relative mx-auto mt-8 max-w-xl">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              name="q"
+              type="search"
+              placeholder="Try iPhone 13, Hisense 50&quot; TV, MacBook Air…"
+              className="h-14 w-full rounded-xl border border-border bg-surface-elevated pl-12 pr-32 text-base placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/50"
+              autoFocus
+            />
+            <button
+              type="submit"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              Search
+            </button>
+          </form>
+
+          {/* Stat strip */}
+          <div className="mx-auto mt-10 grid max-w-2xl grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface/40">
+            <div className="px-4 py-4">
+              <div className="tabular text-2xl font-semibold">{stats.products}</div>
+              <div className="text-xs text-muted-foreground">Products tracked</div>
+            </div>
+            <div className="px-4 py-4">
+              <div className="tabular text-2xl font-semibold">{stats.vendors}</div>
+              <div className="text-xs text-muted-foreground">Vendors monitored</div>
+            </div>
+            <div className="px-4 py-4">
+              <div className="tabular text-2xl font-semibold text-primary">{formatPercent(stats.avgSavings)}</div>
+              <div className="text-xs text-muted-foreground">Avg. savings</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CATEGORIES */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          Browse categories
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+          {CATEGORIES.map(({ slug, label, Icon }) => (
+            <Link
+              key={slug}
+              to="/category/$slug"
+              params={{ slug }}
+              className="group rounded-xl border border-border bg-surface p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
+            >
+              <Icon className="mb-3 h-5 w-5 text-primary" />
+              <div className="font-medium">{label}</div>
+              <div className="tabular mt-1 text-xs text-muted-foreground">
+                {categoryCounts[slug] ?? 0} products
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* TRENDING DEALS */}
+      <section className="mx-auto mt-12 max-w-7xl px-4 sm:px-6">
+        <div className="mb-4 flex items-end justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-primary">
+              <TrendingDown className="h-4 w-4" />
+              Trending deals
+            </div>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">Biggest price drops today</h2>
+          </div>
+          <Link to="/deals" className="hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:inline-flex">
+            See all deals <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {trending.map((d: typeof trending[number]) => {
+            const product = d.products as unknown as { slug: string; name: string; brand: string; image_url: string | null };
+            return (
+              <Link
+                key={d.product_id}
+                to="/product/$slug"
+                params={{ slug: product.slug }}
+                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-primary/40 hover:shadow-[var(--shadow-glow)]"
+              >
+                <div className="aspect-square overflow-hidden bg-surface-elevated">
+                  {product.image_url && (
+                    <img
+                      src={product.image_url}
+                      alt={product.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                    />
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col gap-1.5 p-3">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">{product.brand}</div>
+                  <div className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</div>
+                  <div className="mt-auto flex items-end justify-between pt-2">
+                    <div>
+                      <div className="tabular text-base font-semibold">{formatGHS(d.current_best_price)}</div>
+                      <div className="tabular text-xs text-muted-foreground line-through">
+                        {formatGHS(d.avg_30d)}
+                      </div>
+                    </div>
+                    <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
+                      −{formatPercent(d.discount_pct)}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+
+        <div className="mt-6 text-center sm:hidden">
+          <Link to="/deals" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+            See all deals <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </section>
+
+      <div className="h-16" />
     </div>
   );
-}
-
-function Index() {
-  return <PlaceholderIndex />;
 }
