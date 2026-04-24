@@ -20,11 +20,15 @@ type VendorOffer = {
   vendor_slug: string;
   vendor_location: string;
   trust_score: number;
+  affiliate_tag: string | null;
   price_ghs: number;
   product_url: string;
   in_stock: boolean;
   last_updated: string;
 };
+
+// Prices older than this are flagged as "stale" in the comparison table.
+const STALE_PRICE_DAYS = 7;
 
 type DealInfo = {
   label: "great_deal" | "fair" | "overpriced";
