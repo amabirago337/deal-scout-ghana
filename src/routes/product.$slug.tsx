@@ -586,15 +586,28 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
   );
 }
 
-function WhatsAppShareButton({ product, bestPrice }: { product: ProductDetail; bestPrice: number }) {
-  // Only build the URL on the client to avoid SSR/CSR hydration mismatches
-  // (server doesn't know window.location). Use a placeholder href until mount.
+function WhatsAppShareButton({
+  product,
+  bestOffer,
+}: {
+  product: ProductDetail;
+  bestOffer: VendorOffer;
+}) {
+  // Build the share URL on the client to avoid SSR/CSR hydration mismatches
+  // (server doesn't know window.location). Until mount we render a disabled-feel link.
   const [href, setHref] = useState<string>("#");
   useEffect(() => {
-    const url = window.location.href;
-    const text = `Check out ${product.name} from ${formatGHS(bestPrice)} on PriceWise GH — compare all Ghanaian vendors:\n${url}`;
-    setHref(`https://wa.me/?text=${encodeURIComponent(text)}`);
-  }, [product.name, product.slug, bestPrice]);
+    const url = window.location.href.split("?")[0]; // strip tracking params for clean shares
+    const lines = [
+      `🛒 *${product.name}*`,
+      `💰 Best price: *${formatGHS(bestOffer.price_ghs)}* at ${bestOffer.vendor_name}${
+        bestOffer.vendor_location ? ` (${bestOffer.vendor_location})` : ""
+      }`,
+      `📊 Compare all Ghanaian vendors on PriceWise GH:`,
+      url,
+    ];
+    setHref(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`);
+  }, [product.name, product.slug, bestOffer.price_ghs, bestOffer.vendor_name, bestOffer.vendor_location]);
 
   return (
     <Button asChild variant="outline" size="lg">
