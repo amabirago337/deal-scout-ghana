@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff } from "lucide-react";
+import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff, AlertTriangle } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,11 +20,15 @@ type VendorOffer = {
   vendor_slug: string;
   vendor_location: string;
   trust_score: number;
+  affiliate_tag: string | null;
   price_ghs: number;
   product_url: string;
   in_stock: boolean;
   last_updated: string;
 };
+
+// Prices older than this are flagged as "stale" in the comparison table.
+const STALE_PRICE_DAYS = 7;
 
 type DealInfo = {
   label: "great_deal" | "fair" | "overpriced";
@@ -65,7 +69,7 @@ const getProductDetail = createServerFn({ method: "GET" })
     const [pricesRes, historyRes, dealRes] = await Promise.all([
       sb
         .from("prices")
-        .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score)")
+        .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
         .eq("product_id", product.id)
         .order("price_ghs", { ascending: true }),
       sb
@@ -94,7 +98,7 @@ const getProductDetail = createServerFn({ method: "GET" })
       product_url: string;
       in_stock: boolean;
       last_updated: string;
-      vendors: { id: string; name: string; slug: string; location: string; trust_score: number } | null;
+      vendors: { id: string; name: string; slug: string; location: string; trust_score: number; affiliate_tag: string | null } | null;
     };
 
     const offers: VendorOffer[] = ((pricesRes.data ?? []) as PriceRow[])
@@ -105,6 +109,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         vendor_slug: p.vendors!.slug,
         vendor_location: p.vendors!.location,
         trust_score: p.vendors!.trust_score,
+        affiliate_tag: p.vendors!.affiliate_tag,
         price_ghs: Number(p.price_ghs),
         product_url: p.product_url,
         in_stock: p.in_stock,
@@ -222,7 +227,10 @@ export const Route = createFileRoute("/product/$slug")({
 
 function ProductPage() {
   const product = Route.useLoaderData();
-  const bestOffer = product.offers[0];
+  // Prefer the cheapest in-stock vendor for the "Best deal" hero.
+  // Fall back to overall cheapest if everything is out of stock.
+  const inStockOffers = product.offers.filter((o) => o.in_stock);
+  const bestOffer = inStockOffers[0] ?? product.offers[0];
   const priciestOffer = product.offers[product.offers.length - 1];
   const spread =
     bestOffer && priciestOffer && priciestOffer.price_ghs > bestOffer.price_ghs
@@ -301,16 +309,16 @@ function ProductPage() {
               <div className="mt-5 flex flex-wrap gap-3">
                 <Button asChild size="lg" className="flex-1 sm:flex-none">
                   <a
-                    href={bestOffer.product_url}
+                    href={buildAffiliateUrl(bestOffer)}
                     target="_blank"
                     rel="noopener noreferrer sponsored"
-                    onClick={() => trackClick(product.id, bestOffer.vendor_id)}
+                    onClick={(e) => trackClick(e, product.id, bestOffer.vendor_id)}
                   >
                     Buy at {bestOffer.vendor_name}
                     <ExternalLink className="ml-2 h-4 w-4" />
                   </a>
                 </Button>
-                <WhatsAppShareButton product={product} bestPrice={bestOffer.price_ghs} />
+                <WhatsAppShareButton product={product} bestOffer={bestOffer} />
               </div>
 
               {spread > 0 ? (
@@ -353,12 +361,16 @@ function ProductPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {product.offers.map((offer: VendorOffer, idx: number) => {
-                const isBest = idx === 0;
+              {product.offers.map((offer: VendorOffer) => {
+                const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
+                const stale = isStalePrice(offer.last_updated);
                 return (
                   <TableRow
                     key={offer.vendor_id}
-                    className={cn(isBest && "bg-primary/5 hover:bg-primary/10")}
+                    className={cn(
+                      isBest && "bg-primary/5 hover:bg-primary/10",
+                      !offer.in_stock && "opacity-60"
+                    )}
                   >
                     <TableCell className="py-4">
                       <div className="flex items-center gap-3">
@@ -374,7 +386,10 @@ function ProductPage() {
                               </Badge>
                             ) : null}
                             {!offer.in_stock ? (
-                              <Badge variant="outline" className="text-muted-foreground">
+                              <Badge
+                                variant="outline"
+                                className="border-destructive/40 text-destructive"
+                              >
                                 Out of stock
                               </Badge>
                             ) : null}
@@ -384,8 +399,15 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-semibold tabular-nums">{formatGHS(offer.price_ghs)}</div>
-                      {!isBest && bestOffer ? (
+                      <div
+                        className={cn(
+                          "font-semibold tabular-nums",
+                          !offer.in_stock && "line-through text-muted-foreground"
+                        )}
+                      >
+                        {formatGHS(offer.price_ghs)}
+                      </div>
+                      {!isBest && bestOffer && offer.price_ghs > bestOffer.price_ghs ? (
                         <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <TrendingUp className="h-3 w-3" />
                           +{formatGHS(offer.price_ghs - bestOffer.price_ghs)}
@@ -399,24 +421,39 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <TimeAgo iso={offer.last_updated} />
+                      <div className="flex flex-col gap-1">
+                        <TimeAgo iso={offer.last_updated} />
+                        {stale ? (
+                          <span
+                            className="inline-flex w-fit items-center gap-1 rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-warning"
+                            title={`Price hasn't updated in over ${STALE_PRICE_DAYS} days`}
+                          >
+                            <AlertTriangle className="h-3 w-3" />
+                            Stale
+                          </span>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
-                        asChild
+                        asChild={offer.in_stock}
                         variant={isBest ? "default" : "outline"}
                         size="sm"
                         disabled={!offer.in_stock}
                       >
-                        <a
-                          href={offer.product_url}
-                          target="_blank"
-                          rel="noopener noreferrer sponsored"
-                          onClick={() => trackClick(product.id, offer.vendor_id)}
-                        >
-                          Visit
-                          <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                        </a>
+                        {offer.in_stock ? (
+                          <a
+                            href={buildAffiliateUrl(offer)}
+                            target="_blank"
+                            rel="noopener noreferrer sponsored"
+                            onClick={(e) => trackClick(e, product.id, offer.vendor_id)}
+                          >
+                            Visit
+                            <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                          </a>
+                        ) : (
+                          <span>Unavailable</span>
+                        )}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -549,15 +586,28 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
   );
 }
 
-function WhatsAppShareButton({ product, bestPrice }: { product: ProductDetail; bestPrice: number }) {
-  // Only build the URL on the client to avoid SSR/CSR hydration mismatches
-  // (server doesn't know window.location). Use a placeholder href until mount.
+function WhatsAppShareButton({
+  product,
+  bestOffer,
+}: {
+  product: ProductDetail;
+  bestOffer: VendorOffer;
+}) {
+  // Build the share URL on the client to avoid SSR/CSR hydration mismatches
+  // (server doesn't know window.location). Until mount we render a disabled-feel link.
   const [href, setHref] = useState<string>("#");
   useEffect(() => {
-    const url = window.location.href;
-    const text = `Check out ${product.name} from ${formatGHS(bestPrice)} on PriceWise GH — compare all Ghanaian vendors:\n${url}`;
-    setHref(`https://wa.me/?text=${encodeURIComponent(text)}`);
-  }, [product.name, product.slug, bestPrice]);
+    const url = window.location.href.split("?")[0]; // strip tracking params for clean shares
+    const lines = [
+      `🛒 *${product.name}*`,
+      `💰 Best price: *${formatGHS(bestOffer.price_ghs)}* at ${bestOffer.vendor_name}${
+        bestOffer.vendor_location ? ` (${bestOffer.vendor_location})` : ""
+      }`,
+      `📊 Compare all Ghanaian vendors on PriceWise GH:`,
+      url,
+    ];
+    setHref(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`);
+  }, [product.name, product.slug, bestOffer.price_ghs, bestOffer.vendor_name, bestOffer.vendor_location]);
 
   return (
     <Button asChild variant="outline" size="lg">
@@ -689,11 +739,50 @@ function PriceAlertSection({
     );
   }
 
+  const targetNum = parseFloat(target);
+  const validTarget = !isNaN(targetNum) && targetNum > 0;
+  const savingsVsBest = validTarget && targetNum < bestPrice ? bestPrice - targetNum : 0;
+  const savingsPct = savingsVsBest > 0 ? savingsVsBest / bestPrice : 0;
+  const aboveCurrent = validTarget && targetNum >= bestPrice;
+
+  const presets: { label: string; value: number }[] = [
+    { label: "−5%", value: Math.floor(bestPrice * 0.95) },
+    { label: "−10%", value: Math.floor(bestPrice * 0.9) },
+    { label: "−15%", value: Math.floor(bestPrice * 0.85) },
+    { label: "−20%", value: Math.floor(bestPrice * 0.8) },
+  ];
+
   return (
     <Card className="mt-4 p-5">
       <div className="flex items-center gap-2">
         <Bell className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-semibold">Price alerts</h2>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Current best price is{" "}
+        <span className="font-semibold tabular-nums text-foreground">{formatGHS(bestPrice)}</span>.
+        We&apos;ll email you when any vendor drops below your target.
+      </p>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {presets.map((p) => {
+          const active = parseFloat(target) === p.value;
+          return (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => setTarget(p.value.toString())}
+              className={cn(
+                "tabular-nums rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                active
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-surface text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              )}
+            >
+              {p.label} · {formatGHS(p.value)}
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -710,12 +799,30 @@ function PriceAlertSection({
             onChange={(e) => setTarget(e.target.value)}
             placeholder="Target price"
             className="pl-7 tabular-nums"
+            aria-invalid={aboveCurrent || (target !== "" && !validTarget)}
           />
         </div>
-        <Button onClick={create} disabled={busy}>
+        <Button onClick={create} disabled={busy || !validTarget}>
           {busy ? "Saving…" : "Create alert"}
         </Button>
       </div>
+
+      {validTarget ? (
+        aboveCurrent ? (
+          <p className="mt-2 text-xs text-warning">
+            Heads up — your target is at or above the current best price. You&apos;d be notified
+            immediately. Try a lower number to wait for a real drop.
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-muted-foreground">
+            You&apos;ll save{" "}
+            <span className="font-semibold tabular-nums text-success">
+              {formatGHS(savingsVsBest)}
+            </span>{" "}
+            ({formatPercent(savingsPct)}) vs. today&apos;s best price.
+          </p>
+        )
+      ) : null}
       {msg ? <p className="mt-2 text-xs text-muted-foreground">{msg}</p> : null}
 
       {alerts.length > 0 ? (
@@ -760,8 +867,76 @@ function PriceAlertSection({
   );
 }
 
-function trackClick(productId: string, vendorId: string) {
-  void supabase.from("click_events").insert({ product_id: productId, vendor_id: vendorId });
+// Append the vendor's affiliate tag to outbound URLs so the partner attributes
+// the click (and any resulting sale) back to PriceWise GH.
+function buildAffiliateUrl(offer: VendorOffer): string {
+  if (!offer.affiliate_tag) return offer.product_url;
+  try {
+    const url = new URL(offer.product_url);
+    // If the tag already contains "key=value", parse it; otherwise default to "tag".
+    const eq = offer.affiliate_tag.indexOf("=");
+    if (eq > 0) {
+      const key = offer.affiliate_tag.slice(0, eq);
+      const value = offer.affiliate_tag.slice(eq + 1);
+      url.searchParams.set(key, value);
+    } else {
+      url.searchParams.set("tag", offer.affiliate_tag);
+    }
+    return url.toString();
+  } catch {
+    // Malformed URL — return as-is rather than break the link.
+    return offer.product_url;
+  }
+}
+
+// Prices not refreshed in the last STALE_PRICE_DAYS days are considered stale.
+function isStalePrice(iso: string): boolean {
+  const ageMs = Date.now() - new Date(iso).getTime();
+  return ageMs > STALE_PRICE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+// Track an outbound click. Uses sendBeacon when available so the request
+// survives the navigation triggered by the link click; falls back to a
+// fire-and-forget fetch via the supabase client.
+function trackClick(
+  _e: React.MouseEvent<HTMLAnchorElement>,
+  productId: string,
+  vendorId: string
+) {
+  try {
+    const referrer = typeof window !== "undefined" ? window.location.pathname : null;
+    const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/click_events`;
+    const apikey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+    const payload = JSON.stringify({
+      product_id: productId,
+      vendor_id: vendorId,
+      referrer,
+    });
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      const blob = new Blob([payload], { type: "application/json" });
+      // sendBeacon doesn't allow custom headers, so use a tiny fetch with keepalive
+      // when we need to attach the API key (PostgREST requires apikey + Authorization).
+      void fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey,
+          Authorization: `Bearer ${apikey}`,
+          Prefer: "return=minimal",
+        },
+        body: blob,
+        keepalive: true,
+      }).catch(() => {});
+    } else {
+      void supabase.from("click_events").insert({
+        product_id: productId,
+        vendor_id: vendorId,
+        referrer,
+      });
+    }
+  } catch {
+    // Tracking must never block the user — swallow errors silently.
+  }
 }
 
 // Client-only "time ago" — avoids SSR/CSR hydration mismatch caused by Date.now()
