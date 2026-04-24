@@ -69,7 +69,7 @@ const getProductDetail = createServerFn({ method: "GET" })
     const [pricesRes, historyRes, dealRes] = await Promise.all([
       sb
         .from("prices")
-        .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score)")
+        .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
         .eq("product_id", product.id)
         .order("price_ghs", { ascending: true }),
       sb
@@ -98,7 +98,7 @@ const getProductDetail = createServerFn({ method: "GET" })
       product_url: string;
       in_stock: boolean;
       last_updated: string;
-      vendors: { id: string; name: string; slug: string; location: string; trust_score: number } | null;
+      vendors: { id: string; name: string; slug: string; location: string; trust_score: number; affiliate_tag: string | null } | null;
     };
 
     const offers: VendorOffer[] = ((pricesRes.data ?? []) as PriceRow[])
@@ -109,6 +109,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         vendor_slug: p.vendors!.slug,
         vendor_location: p.vendors!.location,
         trust_score: p.vendors!.trust_score,
+        affiliate_tag: p.vendors!.affiliate_tag,
         price_ghs: Number(p.price_ghs),
         product_url: p.product_url,
         in_stock: p.in_stock,
