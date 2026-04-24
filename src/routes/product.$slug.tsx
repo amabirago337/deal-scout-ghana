@@ -739,11 +739,50 @@ function PriceAlertSection({
     );
   }
 
+  const targetNum = parseFloat(target);
+  const validTarget = !isNaN(targetNum) && targetNum > 0;
+  const savingsVsBest = validTarget && targetNum < bestPrice ? bestPrice - targetNum : 0;
+  const savingsPct = savingsVsBest > 0 ? savingsVsBest / bestPrice : 0;
+  const aboveCurrent = validTarget && targetNum >= bestPrice;
+
+  const presets: { label: string; value: number }[] = [
+    { label: "−5%", value: Math.floor(bestPrice * 0.95) },
+    { label: "−10%", value: Math.floor(bestPrice * 0.9) },
+    { label: "−15%", value: Math.floor(bestPrice * 0.85) },
+    { label: "−20%", value: Math.floor(bestPrice * 0.8) },
+  ];
+
   return (
     <Card className="mt-4 p-5">
       <div className="flex items-center gap-2">
         <Bell className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-semibold">Price alerts</h2>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Current best price is{" "}
+        <span className="font-semibold tabular-nums text-foreground">{formatGHS(bestPrice)}</span>.
+        We&apos;ll email you when any vendor drops below your target.
+      </p>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {presets.map((p) => {
+          const active = parseFloat(target) === p.value;
+          return (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => setTarget(p.value.toString())}
+              className={cn(
+                "tabular-nums rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                active
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-surface text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              )}
+            >
+              {p.label} · {formatGHS(p.value)}
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -760,12 +799,30 @@ function PriceAlertSection({
             onChange={(e) => setTarget(e.target.value)}
             placeholder="Target price"
             className="pl-7 tabular-nums"
+            aria-invalid={aboveCurrent || (target !== "" && !validTarget)}
           />
         </div>
-        <Button onClick={create} disabled={busy}>
+        <Button onClick={create} disabled={busy || !validTarget}>
           {busy ? "Saving…" : "Create alert"}
         </Button>
       </div>
+
+      {validTarget ? (
+        aboveCurrent ? (
+          <p className="mt-2 text-xs text-warning">
+            Heads up — your target is at or above the current best price. You&apos;d be notified
+            immediately. Try a lower number to wait for a real drop.
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-muted-foreground">
+            You&apos;ll save{" "}
+            <span className="font-semibold tabular-nums text-success">
+              {formatGHS(savingsVsBest)}
+            </span>{" "}
+            ({formatPercent(savingsPct)}) vs. today&apos;s best price.
+          </p>
+        )
+      ) : null}
       {msg ? <p className="mt-2 text-xs text-muted-foreground">{msg}</p> : null}
 
       {alerts.length > 0 ? (
