@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,8 +9,10 @@ import { formatGHS, formatPercent } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import type { User } from "@supabase/supabase-js";
 
 type VendorOffer = {
   vendor_id: string;
@@ -152,13 +154,52 @@ export const Route = createFileRoute("/product/$slug")({
       ? `${p.name} price in Ghana — from ${formatGHS(best)} | PriceWise GH`
       : `${p.name} — PriceWise GH`;
     const description = `Compare ${p.name} prices across ${p.offers.length} Ghanaian vendors. ${p.deal ? `Best deal: ${formatPercent(p.deal.discount_pct)} below 30-day average.` : "Track price changes and find the best deal."}`;
+
+    // Build schema.org Product JSON-LD
+    const offers = p.offers.map((o) => ({
+      "@type": "Offer",
+      price: o.price_ghs,
+      priceCurrency: "GHS",
+      availability: o.in_stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url: o.product_url,
+      seller: { "@type": "Organization", name: o.vendor_name },
+    }));
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: p.name,
+      brand: { "@type": "Brand", name: p.brand },
+      category: p.category,
+      ...(p.image_url ? { image: p.image_url } : {}),
+      ...(p.description ? { description: p.description } : {}),
+      ...(offers.length > 0 && best
+        ? {
+            offers: {
+              "@type": "AggregateOffer",
+              priceCurrency: "GHS",
+              lowPrice: best,
+              highPrice: p.offers[p.offers.length - 1]?.price_ghs ?? best,
+              offerCount: offers.length,
+              offers,
+            },
+          }
+        : {}),
+    };
+
     return {
       meta: [
         { title },
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
+        { property: "og:type", content: "product" },
         ...(p.image_url ? [{ property: "og:image", content: p.image_url }, { name: "twitter:image", content: p.image_url }] : []),
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(jsonLd),
+        },
       ],
     };
   },
@@ -270,12 +311,6 @@ function ProductPage() {
                   </a>
                 </Button>
                 <WhatsAppShareButton product={product} bestPrice={bestOffer.price_ghs} />
-                <Button asChild variant="outline" size="lg">
-                  <Link to="/alerts">
-                    <Bell className="mr-2 h-4 w-4" />
-                    Price alert
-                  </Link>
-                </Button>
               </div>
 
               {spread > 0 ? (
@@ -290,6 +325,10 @@ function ProductPage() {
               No vendor offers available for this product yet.
             </Card>
           )}
+
+          {bestOffer ? (
+            <PriceAlertSection productId={product.id} productName={product.name} bestPrice={bestOffer.price_ghs} />
+          ) : null}
         </div>
       </div>
 
@@ -360,10 +399,7 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {timeAgo(offer.last_updated)}
-                      </div>
+                      <TimeAgo iso={offer.last_updated} />
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -462,17 +498,17 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
     <div className="h-64 w-full sm:h-80">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={formatted} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey="label"
-            stroke="hsl(var(--muted-foreground))"
+            stroke="var(--muted-foreground)"
             fontSize={11}
             tickLine={false}
             axisLine={false}
             minTickGap={20}
           />
           <YAxis
-            stroke="hsl(var(--muted-foreground))"
+            stroke="var(--muted-foreground)"
             fontSize={11}
             tickLine={false}
             axisLine={false}
@@ -481,29 +517,31 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
           />
           <Tooltip
             contentStyle={{
-              background: "hsl(var(--surface))",
-              border: "1px solid hsl(var(--border))",
+              background: "var(--surface-elevated)",
+              border: "1px solid var(--border)",
               borderRadius: "8px",
               fontSize: "12px",
+              color: "var(--foreground)",
             }}
             formatter={(value) => [formatGHS(Number(value)), "Lowest price"]}
-            labelStyle={{ color: "hsl(var(--muted-foreground))" }}
+            labelStyle={{ color: "var(--muted-foreground)" }}
+            cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
           />
           {avg ? (
             <ReferenceLine
               y={avg}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="var(--muted-foreground)"
               strokeDasharray="4 4"
-              label={{ value: "30d avg", position: "right", fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+              label={{ value: "30d avg", position: "right", fontSize: 10, fill: "var(--muted-foreground)" }}
             />
           ) : null}
           <Line
             type="monotone"
             dataKey="price"
-            stroke="hsl(var(--primary))"
+            stroke="var(--primary)"
             strokeWidth={2.5}
             dot={false}
-            activeDot={{ r: 5 }}
+            activeDot={{ r: 5, fill: "var(--primary)" }}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -512,26 +550,18 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
 }
 
 function WhatsAppShareButton({ product, bestPrice }: { product: ProductDetail; bestPrice: number }) {
-  const [shareUrl, setShareUrl] = useState<string>("");
-  const buildHref = () => {
-    const url = typeof window !== "undefined" ? window.location.href : `https://pricewise.gh/product/${product.slug}`;
+  // Only build the URL on the client to avoid SSR/CSR hydration mismatches
+  // (server doesn't know window.location). Use a placeholder href until mount.
+  const [href, setHref] = useState<string>("#");
+  useEffect(() => {
+    const url = window.location.href;
     const text = `Check out ${product.name} from ${formatGHS(bestPrice)} on PriceWise GH — compare all Ghanaian vendors:\n${url}`;
-    return `https://wa.me/?text=${encodeURIComponent(text)}`;
-  };
+    setHref(`https://wa.me/?text=${encodeURIComponent(text)}`);
+  }, [product.name, product.slug, bestPrice]);
+
   return (
-    <Button
-      asChild
-      variant="outline"
-      size="lg"
-      onMouseEnter={() => setShareUrl(buildHref())}
-      onFocus={() => setShareUrl(buildHref())}
-    >
-      <a
-        href={shareUrl || buildHref()}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => setShareUrl(buildHref())}
-      >
+    <Button asChild variant="outline" size="lg">
+      <a href={href} target="_blank" rel="noopener noreferrer">
         <Share2 className="mr-2 h-4 w-4" />
         Share on WhatsApp
       </a>
@@ -539,16 +569,222 @@ function WhatsAppShareButton({ product, bestPrice }: { product: ProductDetail; b
   );
 }
 
+function PriceAlertSection({
+  productId,
+  productName,
+  bestPrice,
+}: {
+  productId: string;
+  productName: string;
+  bestPrice: number;
+}) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [alerts, setAlerts] = useState<
+    { id: string; target_price_ghs: number; active: boolean; created_at: string }[]
+  >([]);
+  const [target, setTarget] = useState<string>(Math.floor(bestPrice * 0.9).toString());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  // Load auth + alerts after mount (client-only)
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!mounted) return;
+      setUser(session?.user ?? null);
+      if (session?.user) await refresh();
+      setLoading(false);
+    };
+    void load();
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setUser(session?.user ?? null);
+      if (session?.user) void refresh();
+      else setAlerts([]);
+    });
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
+
+  const refresh = async () => {
+    const { data } = await supabase
+      .from("price_alerts")
+      .select("id, target_price_ghs, active, created_at")
+      .eq("product_id", productId)
+      .order("created_at", { ascending: false });
+    setAlerts(
+      (data ?? []).map((a) => ({
+        id: a.id,
+        target_price_ghs: Number(a.target_price_ghs),
+        active: a.active,
+        created_at: a.created_at,
+      }))
+    );
+  };
+
+  const create = async () => {
+    if (!user) return;
+    const value = parseFloat(target);
+    if (!value || value <= 0) {
+      setMsg("Enter a valid target price");
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    const { error } = await supabase.from("price_alerts").insert({
+      product_id: productId,
+      user_id: user.id,
+      target_price_ghs: value,
+      active: true,
+    });
+    setBusy(false);
+    if (error) {
+      setMsg(error.message);
+      return;
+    }
+    setMsg(`We'll email you when ${productName} drops below ${formatGHS(value)}.`);
+    await refresh();
+  };
+
+  const toggle = async (id: string, active: boolean) => {
+    await supabase.from("price_alerts").update({ active: !active }).eq("id", id);
+    await refresh();
+  };
+
+  const remove = async (id: string) => {
+    await supabase.from("price_alerts").delete().eq("id", id);
+    await refresh();
+  };
+
+  if (loading) {
+    return (
+      <Card className="mt-4 p-5 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <Bell className="h-4 w-4" /> Loading price alerts…
+        </div>
+      </Card>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Card className="mt-4 p-5">
+        <div className="flex items-start gap-3">
+          <Bell className="mt-0.5 h-5 w-5 text-primary" />
+          <div className="flex-1">
+            <div className="font-medium">Get notified when the price drops</div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Sign in to set a target price — we&apos;ll email you the moment any vendor drops below it.
+            </p>
+            <Button asChild size="sm" className="mt-3">
+              <Link to="/alerts">Sign in to set alert</Link>
+            </Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 p-5">
+      <div className="flex items-center gap-2">
+        <Bell className="h-4 w-4 text-primary" />
+        <h2 className="text-sm font-semibold">Price alerts</h2>
+      </div>
+
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+            ₵
+          </span>
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            placeholder="Target price"
+            className="pl-7 tabular-nums"
+          />
+        </div>
+        <Button onClick={create} disabled={busy}>
+          {busy ? "Saving…" : "Create alert"}
+        </Button>
+      </div>
+      {msg ? <p className="mt-2 text-xs text-muted-foreground">{msg}</p> : null}
+
+      {alerts.length > 0 ? (
+        <ul className="mt-4 divide-y divide-border rounded-md border border-border">
+          {alerts.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-block h-2 w-2 rounded-full",
+                    a.active ? "bg-success" : "bg-muted-foreground/40"
+                  )}
+                />
+                <span className="tabular-nums font-medium">{formatGHS(a.target_price_ghs)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {a.active ? "active" : "paused"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => toggle(a.id, a.active)}
+                  title={a.active ? "Pause alert" : "Resume alert"}
+                >
+                  {a.active ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => remove(a.id)}
+                  title="Delete alert"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
+  );
+}
+
 function trackClick(productId: string, vendorId: string) {
   void supabase.from("click_events").insert({ product_id: productId, vendor_id: vendorId });
 }
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${Math.max(1, mins)}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
+// Client-only "time ago" — avoids SSR/CSR hydration mismatch caused by Date.now()
+function TimeAgo({ iso }: { iso: string }) {
+  const [text, setText] = useState<string>("");
+  useEffect(() => {
+    const compute = () => {
+      const diff = Date.now() - new Date(iso).getTime();
+      const mins = Math.floor(diff / 60000);
+      if (mins < 60) return `${Math.max(1, mins)}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      return `${days}d ago`;
+    };
+    setText(compute());
+    const t = setInterval(() => setText(compute()), 60000);
+    return () => clearInterval(t);
+  }, [iso]);
+  return (
+    <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+      <Clock className="h-3 w-3" />
+      <span suppressHydrationWarning>{text || "—"}</span>
+    </div>
+  );
 }
