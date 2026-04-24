@@ -810,8 +810,76 @@ function PriceAlertSection({
   );
 }
 
-function trackClick(productId: string, vendorId: string) {
-  void supabase.from("click_events").insert({ product_id: productId, vendor_id: vendorId });
+// Append the vendor's affiliate tag to outbound URLs so the partner attributes
+// the click (and any resulting sale) back to PriceWise GH.
+function buildAffiliateUrl(offer: VendorOffer): string {
+  if (!offer.affiliate_tag) return offer.product_url;
+  try {
+    const url = new URL(offer.product_url);
+    // If the tag already contains "key=value", parse it; otherwise default to "tag".
+    const eq = offer.affiliate_tag.indexOf("=");
+    if (eq > 0) {
+      const key = offer.affiliate_tag.slice(0, eq);
+      const value = offer.affiliate_tag.slice(eq + 1);
+      url.searchParams.set(key, value);
+    } else {
+      url.searchParams.set("tag", offer.affiliate_tag);
+    }
+    return url.toString();
+  } catch {
+    // Malformed URL — return as-is rather than break the link.
+    return offer.product_url;
+  }
+}
+
+// Prices not refreshed in the last STALE_PRICE_DAYS days are considered stale.
+function isStalePrice(iso: string): boolean {
+  const ageMs = Date.now() - new Date(iso).getTime();
+  return ageMs > STALE_PRICE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+// Track an outbound click. Uses sendBeacon when available so the request
+// survives the navigation triggered by the link click; falls back to a
+// fire-and-forget fetch via the supabase client.
+function trackClick(
+  _e: React.MouseEvent<HTMLAnchorElement>,
+  productId: string,
+  vendorId: string
+) {
+  try {
+    const referrer = typeof window !== "undefined" ? window.location.pathname : null;
+    const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/click_events`;
+    const apikey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+    const payload = JSON.stringify({
+      product_id: productId,
+      vendor_id: vendorId,
+      referrer,
+    });
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      const blob = new Blob([payload], { type: "application/json" });
+      // sendBeacon doesn't allow custom headers, so use a tiny fetch with keepalive
+      // when we need to attach the API key (PostgREST requires apikey + Authorization).
+      void fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey,
+          Authorization: `Bearer ${apikey}`,
+          Prefer: "return=minimal",
+        },
+        body: blob,
+        keepalive: true,
+      }).catch(() => {});
+    } else {
+      void supabase.from("click_events").insert({
+        product_id: productId,
+        vendor_id: vendorId,
+        referrer,
+      });
+    }
+  } catch {
+    // Tracking must never block the user — swallow errors silently.
+  }
 }
 
 // Client-only "time ago" — avoids SSR/CSR hydration mismatch caused by Date.now()
