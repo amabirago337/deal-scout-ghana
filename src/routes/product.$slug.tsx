@@ -1,10 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
-import { createServerClient } from "@/integrations/supabase/client.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,14 @@ type VendorOffer = {
   last_updated: string;
 };
 
+type DealInfo = {
+  label: "great_deal" | "fair" | "overpriced";
+  discount_pct: number;
+  avg_30d: number;
+  current_best_price: number;
+  best_vendor_id: string | null;
+};
+
 type ProductDetail = {
   id: string;
   slug: string;
@@ -36,13 +43,7 @@ type ProductDetail = {
   specs: Record<string, unknown>;
   offers: VendorOffer[];
   history: { date: string; price: number }[];
-  deal: {
-    label: "great_deal" | "fair" | "overpriced";
-    discount_pct: number;
-    avg_30d: number;
-    current_best_price: number;
-    best_vendor_id: string | null;
-  } | null;
+  deal: DealInfo | null;
 };
 
 const getProductDetail = createServerFn({ method: "GET" })
@@ -50,8 +51,8 @@ const getProductDetail = createServerFn({ method: "GET" })
     if (typeof slug !== "string" || !slug) throw new Error("slug required");
     return slug;
   })
-  .handler(async ({ data: slug }): Promise<ProductDetail | null> => {
-    const sb = createServerClient();
+  .handler(async ({ data: slug }) => {
+    const sb = supabaseAdmin;
     const { data: product } = await sb
       .from("products")
       .select("*")
@@ -59,7 +60,7 @@ const getProductDetail = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!product) return null;
 
-    const [{ data: prices }, { data: history }, { data: deal }] = await Promise.all([
+    const [pricesRes, historyRes, dealRes] = await Promise.all([
       sb
         .from("prices")
         .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score)")
@@ -74,9 +75,8 @@ const getProductDetail = createServerFn({ method: "GET" })
       sb.from("deal_scores").select("*").eq("product_id", product.id).maybeSingle(),
     ]);
 
-    // Aggregate price history by day (min across vendors)
     const byDay = new Map<string, number>();
-    (history ?? []).forEach((h) => {
+    (historyRes.data ?? []).forEach((h: { price_ghs: number | string; recorded_at: string }) => {
       const day = new Date(h.recorded_at).toISOString().slice(0, 10);
       const price = Number(h.price_ghs);
       const cur = byDay.get(day);
@@ -86,21 +86,40 @@ const getProductDetail = createServerFn({ method: "GET" })
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([date, price]) => ({ date, price }));
 
-    const offers: VendorOffer[] = (prices ?? [])
+    type PriceRow = {
+      vendor_id: string;
+      price_ghs: number | string;
+      product_url: string;
+      in_stock: boolean;
+      last_updated: string;
+      vendors: { id: string; name: string; slug: string; location: string; trust_score: number } | null;
+    };
+
+    const offers: VendorOffer[] = ((pricesRes.data ?? []) as PriceRow[])
       .filter((p) => p.vendors)
       .map((p) => ({
         vendor_id: p.vendor_id,
-        vendor_name: (p.vendors as { name: string }).name,
-        vendor_slug: (p.vendors as { slug: string }).slug,
-        vendor_location: (p.vendors as { location: string }).location,
-        trust_score: (p.vendors as { trust_score: number }).trust_score,
+        vendor_name: p.vendors!.name,
+        vendor_slug: p.vendors!.slug,
+        vendor_location: p.vendors!.location,
+        trust_score: p.vendors!.trust_score,
         price_ghs: Number(p.price_ghs),
         product_url: p.product_url,
         in_stock: p.in_stock,
         last_updated: p.last_updated,
       }));
 
-    return {
+    const deal: DealInfo | null = dealRes.data
+      ? {
+          label: dealRes.data.label,
+          discount_pct: Number(dealRes.data.discount_pct),
+          avg_30d: Number(dealRes.data.avg_30d),
+          current_best_price: Number(dealRes.data.current_best_price),
+          best_vendor_id: dealRes.data.best_vendor_id,
+        }
+      : null;
+
+    const result: ProductDetail = {
       id: product.id,
       slug: product.slug,
       name: product.name,
@@ -111,27 +130,15 @@ const getProductDetail = createServerFn({ method: "GET" })
       specs: (product.specs as Record<string, unknown>) ?? {},
       offers,
       history: historySeries,
-      deal: deal
-        ? {
-            label: deal.label,
-            discount_pct: Number(deal.discount_pct),
-            avg_30d: Number(deal.avg_30d),
-            current_best_price: Number(deal.current_best_price),
-            best_vendor_id: deal.best_vendor_id,
-          }
-        : null,
+      deal,
     };
+    return result;
   });
-
-const productQueryOptions = (slug: string) => ({
-  queryKey: ["product", slug],
-  queryFn: () => getProductDetail({ data: slug }),
-});
 
 export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
-  loader: async ({ params, context: { queryClient } }) => {
-    const data = await queryClient.ensureQueryData(productQueryOptions(params.slug));
+  loader: async ({ params }) => {
+    const data = await getProductDetail({ data: params.slug });
     if (!data) throw notFound();
     return data;
   },
@@ -171,10 +178,7 @@ export const Route = createFileRoute("/product/$slug")({
 });
 
 function ProductPage() {
-  const { slug } = Route.useParams();
-  const { data: product } = useSuspenseQuery(productQueryOptions(slug));
-  if (!product) return null;
-
+  const product = Route.useLoaderData();
   const bestOffer = product.offers[0];
   const priciestOffer = product.offers[product.offers.length - 1];
   const spread =
@@ -184,7 +188,6 @@ function ProductPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
-      {/* Breadcrumb */}
       <nav className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/" className="hover:text-foreground">Home</Link>
         <span>/</span>
@@ -196,7 +199,6 @@ function ProductPage() {
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[5fr_7fr]">
-        {/* Image + identity */}
         <div>
           <div className="overflow-hidden rounded-2xl border border-border bg-surface">
             <div className="aspect-square w-full">
@@ -227,7 +229,6 @@ function ProductPage() {
             <p className="mt-3 text-sm text-muted-foreground">{product.description}</p>
           ) : null}
 
-          {/* Best deal hero */}
           {bestOffer ? (
             <Card className="mt-6 border-primary/30 bg-gradient-to-br from-primary/10 via-surface to-surface p-5">
               <div className="flex items-start justify-between gap-4">
@@ -239,7 +240,7 @@ function ProductPage() {
                     </span>
                     {product.deal ? <DealBadge label={product.deal.label} /> : null}
                   </div>
-                  <div className="mt-2 flex items-baseline gap-3">
+                  <div className="mt-2 flex flex-wrap items-baseline gap-3">
                     <span className="text-4xl font-bold tabular-nums">{formatGHS(bestOffer.price_ghs)}</span>
                     {product.deal && product.deal.discount_pct > 0 ? (
                       <span className="inline-flex items-center gap-1 text-sm font-medium text-success">
@@ -290,7 +291,6 @@ function ProductPage() {
         </div>
       </div>
 
-      {/* Vendor comparison table */}
       <section className="mt-12">
         <div className="mb-4 flex items-end justify-between">
           <div>
@@ -325,7 +325,7 @@ function ProductPage() {
                           <Store className="h-5 w-5 text-muted-foreground" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium">{offer.vendor_name}</span>
                             {isBest ? (
                               <Badge className="bg-primary/20 text-primary hover:bg-primary/20">
@@ -396,7 +396,6 @@ function ProductPage() {
         </Card>
       </section>
 
-      {/* Price history chart */}
       <section className="mt-12">
         <div className="mb-4 flex items-end justify-between">
           <div>
@@ -423,7 +422,6 @@ function ProductPage() {
         </Card>
       </section>
 
-      {/* Specs */}
       {Object.keys(product.specs).length > 0 ? (
         <section className="mt-12">
           <h2 className="mb-4 text-xl font-semibold">Specifications</h2>
@@ -461,13 +459,7 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
   return (
     <div className="h-64 w-full sm:h-80">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={formatted} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="priceLine" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
-              <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-            </linearGradient>
-          </defs>
+        <LineChart data={formatted} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
           <XAxis
             dataKey="label"
@@ -492,7 +484,7 @@ function PriceHistoryChart({ data, avg }: { data: { date: string; price: number 
               borderRadius: "8px",
               fontSize: "12px",
             }}
-            formatter={(value: number) => [formatGHS(value), "Lowest price"]}
+            formatter={(value) => [formatGHS(Number(value)), "Lowest price"]}
             labelStyle={{ color: "hsl(var(--muted-foreground))" }}
           />
           {avg ? (
@@ -546,7 +538,6 @@ function WhatsAppShareButton({ product, bestPrice }: { product: ProductDetail; b
 }
 
 function trackClick(productId: string, vendorId: string) {
-  // Fire-and-forget click tracking
   void supabase.from("click_events").insert({ product_id: productId, vendor_id: vendorId });
 }
 
