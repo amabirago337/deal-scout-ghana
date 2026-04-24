@@ -208,7 +208,7 @@ function SearchPage() {
   useEffect(() => setQuery(search.q), [search.q]);
 
   const update = (patch: Partial<SearchInput>) =>
-    navigate({ search: (prev) => ({ ...prev, ...patch }) });
+    navigate({ search: (prev: SearchInput) => ({ ...prev, ...patch }) });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -328,7 +328,7 @@ function SearchPage() {
                 <p className="text-xs text-muted-foreground">No brands</p>
               ) : (
                 <ul className="max-h-56 space-y-1 overflow-y-auto pr-1">
-                  {data.brands.map((b) => (
+                  {data.brands.map((b: { brand: string; count: number }) => (
                     <li key={b.brand}>
                       <button
                         type="button"
@@ -404,7 +404,7 @@ function SearchPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {data.products.map((p) => (
+              {data.products.map((p: ProductCardData) => (
                 <ProductCard key={p.slug} p={p} />
               ))}
             </div>
