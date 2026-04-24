@@ -309,16 +309,16 @@ function ProductPage() {
               <div className="mt-5 flex flex-wrap gap-3">
                 <Button asChild size="lg" className="flex-1 sm:flex-none">
                   <a
-                    href={bestOffer.product_url}
+                    href={buildAffiliateUrl(bestOffer)}
                     target="_blank"
                     rel="noopener noreferrer sponsored"
-                    onClick={() => trackClick(product.id, bestOffer.vendor_id)}
+                    onClick={(e) => trackClick(e, product.id, bestOffer.vendor_id)}
                   >
                     Buy at {bestOffer.vendor_name}
                     <ExternalLink className="ml-2 h-4 w-4" />
                   </a>
                 </Button>
-                <WhatsAppShareButton product={product} bestPrice={bestOffer.price_ghs} />
+                <WhatsAppShareButton product={product} bestOffer={bestOffer} />
               </div>
 
               {spread > 0 ? (
