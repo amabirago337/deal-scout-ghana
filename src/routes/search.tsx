@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Search as SearchIcon, SlidersHorizontal, X } from "lucide-react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { searchProducts } from "@/lib/api.server";
+import { searchProducts, type SearchResults, type SearchParams } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,14 +15,6 @@ import { cn } from "@/lib/utils";
 const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
 const LOCATIONS = ["Accra", "Kumasi", "Tema", "Takoradi"] as const;
 
-type SearchResults = {
-  products: ProductCardData[];
-  total: number;
-  brands: { brand: string; count: number }[];
-  locations: { location: string; count: number }[];
-  priceMin: number;
-  priceMax: number;
-};
 
 const searchSchema = z.object({
   q: fallback(z.string(), "").default(""),
@@ -39,7 +31,7 @@ type SearchInput = z.infer<typeof searchSchema>;
 const runSearch = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => searchSchema.parse(input))
   .handler(async ({ data: q }): Promise<SearchResults> => {
-    return searchProducts(q);
+    return searchProducts(q as SearchParams);
   });
 
 export const Route = createFileRoute("/search")({
