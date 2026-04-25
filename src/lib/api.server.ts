@@ -35,8 +35,9 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   const sb = supabaseAdmin;
 
   const term = q.q.trim();
-  const categoryFilter = q.category && (CATEGORIES as readonly string[]).includes(q.category) ? q.category : null;
-  const brandFilter = q.brand || null;
+  const categoryFilter =
+    q.category && (CATEGORIES as readonly string[]).includes(q.category) ? q.category : undefined;
+  const brandFilter = q.brand || undefined;
 
   // 1. Trigram-ranked candidate IDs
   const { data: ranked, error: rpcErr } = await sb.rpc("search_products", {
