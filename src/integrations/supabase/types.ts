@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          id: boolean
+          recompute_bearer: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          recompute_bearer?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          recompute_bearer?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       click_events: {
         Row: {
           created_at: string
@@ -339,6 +357,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_recompute_bearer: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
