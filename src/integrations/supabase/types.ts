@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          id: boolean
+          recompute_bearer: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          recompute_bearer?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          recompute_bearer?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       click_events: {
         Row: {
           created_at: string
@@ -280,6 +298,27 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       vendors: {
         Row: {
           affiliate_tag: string | null
@@ -318,6 +357,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_recompute_bearer: { Args: never; Returns: string }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       recompute_deal_scores: { Args: never; Returns: number }
       search_products: {
         Args: {
@@ -333,6 +380,7 @@ export type Database = {
       }
     }
     Enums: {
+      app_role: "admin" | "user"
       deal_label: "great_deal" | "fair" | "overpriced"
       product_category: "phones" | "tvs" | "laptops" | "audio" | "appliances"
     }
@@ -462,6 +510,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_role: ["admin", "user"],
       deal_label: ["great_deal", "fair", "overpriced"],
       product_category: ["phones", "tvs", "laptops", "audio", "appliances"],
     },
