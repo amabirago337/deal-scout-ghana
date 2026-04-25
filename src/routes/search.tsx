@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Search as SearchIcon, SlidersHorizontal, X } from "lucide-react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { searchProducts } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
