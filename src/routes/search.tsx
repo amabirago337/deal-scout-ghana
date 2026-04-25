@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Search as SearchIcon, SlidersHorizontal, X } from "lucide-react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { searchProducts, type SearchResults, type SearchParams } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,14 +15,6 @@ import { cn } from "@/lib/utils";
 const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
 const LOCATIONS = ["Accra", "Kumasi", "Tema", "Takoradi"] as const;
 
-type SearchResults = {
-  products: ProductCardData[];
-  total: number;
-  brands: { brand: string; count: number }[];
-  locations: { location: string; count: number }[];
-  priceMin: number;
-  priceMax: number;
-};
 
 const searchSchema = z.object({
   q: fallback(z.string(), "").default(""),
@@ -39,134 +31,7 @@ type SearchInput = z.infer<typeof searchSchema>;
 const runSearch = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => searchSchema.parse(input))
   .handler(async ({ data: q }): Promise<SearchResults> => {
-    const sb = supabaseAdmin;
-
-    // 1. Find candidate product IDs by text/brand/category match
-    let productQuery = sb.from("products").select("id, slug, name, brand, image_url, category");
-
-    if (q.q.trim()) {
-      const term = q.q.trim();
-      // ILIKE across name + brand for fuzzy-ish matching
-      productQuery = productQuery.or(
-        `name.ilike.%${term}%,brand.ilike.%${term}%`
-      );
-    }
-    if (q.category && (CATEGORIES as readonly string[]).includes(q.category)) {
-      productQuery = productQuery.eq("category", q.category as (typeof CATEGORIES)[number]);
-    }
-    if (q.brand) {
-      productQuery = productQuery.eq("brand", q.brand);
-    }
-
-    const { data: candidates } = await productQuery.limit(500);
-    const products = candidates ?? [];
-    const productIds = products.map((p) => p.id);
-
-    if (productIds.length === 0) {
-      return { products: [], total: 0, brands: [], locations: [], priceMin: 0, priceMax: 0 };
-    }
-
-    // 2. Fetch all prices for candidate products with vendor info
-    const { data: priceRows } = await sb
-      .from("prices")
-      .select("product_id, price_ghs, in_stock, vendors!inner(location)")
-      .in("product_id", productIds);
-
-    type PR = { product_id: string; price_ghs: number | string; in_stock: boolean; vendors: { location: string } | null };
-    const rows = (priceRows ?? []) as PR[];
-
-    // Aggregate per product
-    const agg = new Map<string, { best: number; count: number; locations: Set<string> }>();
-    for (const r of rows) {
-      const price = Number(r.price_ghs);
-      const loc = r.vendors?.location ?? "";
-      const cur = agg.get(r.product_id);
-      if (!cur) {
-        agg.set(r.product_id, { best: price, count: 1, locations: new Set([loc]) });
-      } else {
-        cur.count += 1;
-        cur.locations.add(loc);
-        if (price < cur.best) cur.best = price;
-      }
-    }
-
-    // 3. Fetch deal scores for sorting/discount badges
-    const { data: deals } = await sb
-      .from("deal_scores")
-      .select("product_id, avg_30d, discount_pct")
-      .in("product_id", productIds);
-    const dealMap = new Map<string, { avg_30d: number; discount_pct: number }>();
-    (deals ?? []).forEach((d) => {
-      dealMap.set(d.product_id, {
-        avg_30d: Number(d.avg_30d),
-        discount_pct: Number(d.discount_pct),
-      });
-    });
-
-    // 4. Compute facets BEFORE applying location/price filters (so user can still see counts)
-    const brandCounts = new Map<string, number>();
-    let priceMin = Infinity;
-    let priceMax = -Infinity;
-    for (const p of products) {
-      const a = agg.get(p.id);
-      if (!a) continue;
-      brandCounts.set(p.brand, (brandCounts.get(p.brand) ?? 0) + 1);
-      if (a.best < priceMin) priceMin = a.best;
-      if (a.best > priceMax) priceMax = a.best;
-    }
-
-    const locationCounts = new Map<string, number>();
-    for (const r of rows) {
-      const loc = r.vendors?.location;
-      if (loc) locationCounts.set(loc, (locationCounts.get(loc) ?? 0) + 1);
-    }
-
-    // 5. Apply price + location filters
-    const minP = q.min > 0 ? q.min : 0;
-    const maxP = q.max > 0 ? q.max : Infinity;
-    const wantLocation = q.location;
-
-    const filtered = products.filter((p) => {
-      const a = agg.get(p.id);
-      if (!a) return false;
-      if (a.best < minP || a.best > maxP) return false;
-      if (wantLocation && !a.locations.has(wantLocation)) return false;
-      return true;
-    });
-
-    // 6. Build cards + sort
-    const cards: ProductCardData[] = filtered.map((p) => {
-      const a = agg.get(p.id)!;
-      const d = dealMap.get(p.id);
-      return {
-        slug: p.slug,
-        name: p.name,
-        brand: p.brand,
-        image_url: p.image_url,
-        best_price: a.best,
-        avg_30d: d?.avg_30d ?? null,
-        discount_pct: d?.discount_pct ?? null,
-        vendor_count: a.count,
-      };
-    });
-
-    if (q.sort === "price_asc") cards.sort((a, b) => (a.best_price ?? 0) - (b.best_price ?? 0));
-    else if (q.sort === "price_desc") cards.sort((a, b) => (b.best_price ?? 0) - (a.best_price ?? 0));
-    else if (q.sort === "discount") cards.sort((a, b) => (b.discount_pct ?? 0) - (a.discount_pct ?? 0));
-    // relevance: trust the DB order (recent, then by id)
-
-    return {
-      products: cards.slice(0, 60),
-      total: cards.length,
-      brands: Array.from(brandCounts.entries())
-        .map(([brand, count]) => ({ brand, count }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 20),
-      locations: Array.from(locationCounts.entries())
-        .map(([location, count]) => ({ location, count })),
-      priceMin: priceMin === Infinity ? 0 : Math.floor(priceMin),
-      priceMax: priceMax === -Infinity ? 0 : Math.ceil(priceMax),
-    };
+    return searchProducts(q as SearchParams);
   });
 
 export const Route = createFileRoute("/search")({

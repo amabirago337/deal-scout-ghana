@@ -15,6 +15,11 @@ import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
+import { Route as ApiSearchRouteImport } from './routes/api.search'
+import { Route as ApiDealsRouteImport } from './routes/api.deals'
+import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
+import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
+import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
 
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
@@ -46,22 +51,57 @@ const CategorySlugRoute = CategorySlugRouteImport.update({
   path: '/category/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDealsRoute = ApiDealsRouteImport.update({
+  id: '/api/deals',
+  path: '/api/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAlertsRoute = ApiAlertsRouteImport.update({
+  id: '/api/alerts',
+  path: '/api/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicRecomputeDealsRoute = ApiPublicRecomputeDealsRouteImport.update({
+  id: '/api/public/recompute-deals',
+  path: '/api/public/recompute-deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProductsSlugRoute = ApiProductsSlugRouteImport.update({
+  id: '/api/products/$slug',
+  path: '/api/products/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/api/alerts': typeof ApiAlertsRoute
+  '/api/deals': typeof ApiDealsRoute
+  '/api/search': typeof ApiSearchRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/products/$slug': typeof ApiProductsSlugRoute
+  '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/api/alerts': typeof ApiAlertsRoute
+  '/api/deals': typeof ApiDealsRoute
+  '/api/search': typeof ApiSearchRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/products/$slug': typeof ApiProductsSlugRoute
+  '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -69,8 +109,13 @@ export interface FileRoutesById {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/api/alerts': typeof ApiAlertsRoute
+  '/api/deals': typeof ApiDealsRoute
+  '/api/search': typeof ApiSearchRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/products/$slug': typeof ApiProductsSlugRoute
+  '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -79,24 +124,39 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/api/alerts'
+    | '/api/deals'
+    | '/api/search'
     | '/category/$slug'
     | '/product/$slug'
+    | '/api/products/$slug'
+    | '/api/public/recompute-deals'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/api/alerts'
+    | '/api/deals'
+    | '/api/search'
     | '/category/$slug'
     | '/product/$slug'
+    | '/api/products/$slug'
+    | '/api/public/recompute-deals'
   id:
     | '__root__'
     | '/'
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/api/alerts'
+    | '/api/deals'
+    | '/api/search'
     | '/category/$slug'
     | '/product/$slug'
+    | '/api/products/$slug'
+    | '/api/public/recompute-deals'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -104,8 +164,13 @@ export interface RootRouteChildren {
   AlertsRoute: typeof AlertsRoute
   DealsRoute: typeof DealsRoute
   SearchRoute: typeof SearchRoute
+  ApiAlertsRoute: typeof ApiAlertsRoute
+  ApiDealsRoute: typeof ApiDealsRoute
+  ApiSearchRoute: typeof ApiSearchRoute
   CategorySlugRoute: typeof CategorySlugRoute
   ProductSlugRoute: typeof ProductSlugRoute
+  ApiProductsSlugRoute: typeof ApiProductsSlugRoute
+  ApiPublicRecomputeDealsRoute: typeof ApiPublicRecomputeDealsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -152,6 +217,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategorySlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/deals': {
+      id: '/api/deals'
+      path: '/api/deals'
+      fullPath: '/api/deals'
+      preLoaderRoute: typeof ApiDealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/alerts': {
+      id: '/api/alerts'
+      path: '/api/alerts'
+      fullPath: '/api/alerts'
+      preLoaderRoute: typeof ApiAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/recompute-deals': {
+      id: '/api/public/recompute-deals'
+      path: '/api/public/recompute-deals'
+      fullPath: '/api/public/recompute-deals'
+      preLoaderRoute: typeof ApiPublicRecomputeDealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/products/$slug': {
+      id: '/api/products/$slug'
+      path: '/api/products/$slug'
+      fullPath: '/api/products/$slug'
+      preLoaderRoute: typeof ApiProductsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -160,8 +260,13 @@ const rootRouteChildren: RootRouteChildren = {
   AlertsRoute: AlertsRoute,
   DealsRoute: DealsRoute,
   SearchRoute: SearchRoute,
+  ApiAlertsRoute: ApiAlertsRoute,
+  ApiDealsRoute: ApiDealsRoute,
+  ApiSearchRoute: ApiSearchRoute,
   CategorySlugRoute: CategorySlugRoute,
   ProductSlugRoute: ProductSlugRoute,
+  ApiProductsSlugRoute: ApiProductsSlugRoute,
+  ApiPublicRecomputeDealsRoute: ApiPublicRecomputeDealsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

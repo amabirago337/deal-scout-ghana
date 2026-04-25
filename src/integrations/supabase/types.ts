@@ -318,7 +318,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      recompute_deal_scores: { Args: never; Returns: number }
+      search_products: {
+        Args: {
+          brand_filter?: string
+          category_filter?: string
+          q: string
+          result_limit?: number
+        }
+        Returns: {
+          id: string
+          score: number
+        }[]
+      }
     }
     Enums: {
       deal_label: "great_deal" | "fair" | "overpriced"
