@@ -144,7 +144,7 @@ export const Route = createFileRoute("/api/admin")({
           return jsonResponse({ success: true, processed: data, ranAt: new Date().toISOString() });
         }
 
-        if (action === "promote") {
+        if (parsed.data.action === "promote") {
           const { data: list, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
           if (listErr) return jsonResponse({ error: listErr.message }, 500);
           const target = list.users.find((u) => u.email?.toLowerCase() === parsed.data.email.toLowerCase());
