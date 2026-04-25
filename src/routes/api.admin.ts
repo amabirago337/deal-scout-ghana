@@ -110,9 +110,9 @@ export const Route = createFileRoute("/api/admin")({
         const parsed = actionSchema.safeParse(body);
         if (!parsed.success) return jsonResponse({ error: "invalid_body" }, 400);
 
-        const action = parsed.data.action;
+        const payload = parsed.data;
 
-        if (action === "claim_first_admin") {
+        if (payload.action === "claim_first_admin") {
           const { count } = await supabaseAdmin
             .from("user_roles")
             .select("id", { count: "exact", head: true })
@@ -128,7 +128,7 @@ export const Route = createFileRoute("/api/admin")({
         // Remaining actions are admin-only.
         if (!(await isAdmin(userId))) return jsonResponse({ error: "forbidden" }, 403);
 
-        if (action === "rotate_bearer") {
+        if (payload.action === "rotate_bearer") {
           const newBearer = randomBytes(32).toString("hex");
           const { error } = await supabaseAdmin
             .from("app_settings")
@@ -138,16 +138,17 @@ export const Route = createFileRoute("/api/admin")({
           return jsonResponse({ success: true, rotatedAt: new Date().toISOString() });
         }
 
-        if (action === "trigger_recompute") {
+        if (payload.action === "trigger_recompute") {
           const { data, error } = await supabaseAdmin.rpc("recompute_deal_scores");
           if (error) return jsonResponse({ error: error.message }, 500);
           return jsonResponse({ success: true, processed: data, ranAt: new Date().toISOString() });
         }
 
-        if (parsed.data.action === "promote") {
+        if (payload.action === "promote") {
           const { data: list, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
           if (listErr) return jsonResponse({ error: listErr.message }, 500);
-          const target = list.users.find((u) => u.email?.toLowerCase() === parsed.data.email.toLowerCase());
+          const email = payload.email.toLowerCase();
+          const target = list.users.find((u) => u.email?.toLowerCase() === email);
           if (!target) return jsonResponse({ error: "user_not_found" }, 404);
           const { error } = await supabaseAdmin
             .from("user_roles")
