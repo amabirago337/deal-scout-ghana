@@ -160,7 +160,8 @@ function AdminLayout() {
               <Link
                 key={item.to}
                 to={item.to}
-                className={cn(
+                /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+                {...({} as any)}
                   "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors",
                   active
                     ? "bg-primary/10 font-medium text-primary"
