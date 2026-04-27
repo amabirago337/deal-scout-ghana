@@ -1,0 +1,362 @@
+// REST: /api/admin/resources
+// Consolidated admin CRUD endpoint. All requests require Bearer JWT and admin role.
+//
+// GET  ?resource=products|vendors|prices|history|clicks|users|settings&q=&limit=&offset=&...filters
+// POST { resource, action: "create"|"update"|"delete"|"bulk_prices"|"set_role"|"unset_role"|"update_settings", payload }
+import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { z } from "zod";
+
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+function readToken(req: Request): string | null {
+  const h = req.headers.get("authorization");
+  if (!h?.startsWith("Bearer ")) return null;
+  return h.slice(7).trim() || null;
+}
+async function requireAdmin(token: string): Promise<string | null> {
+  const sb = createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) return null;
+  const { data } = await supabaseAdmin
+    .from("user_roles").select("id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle();
+  return data ? u.user.id : null;
+}
+
+const productSchema = z.object({
+  id: z.string().uuid().optional(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  brand: z.string().min(1),
+  category: z.enum(["phones", "tvs", "laptops", "audio", "appliances"]),
+  image_url: z.string().url().nullable().optional(),
+  description: z.string().nullable().optional(),
+  specs: z.record(z.string(), z.unknown()).optional(),
+});
+const vendorSchema = z.object({
+  id: z.string().uuid().optional(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  location: z.string().min(1),
+  logo_url: z.string().url().nullable().optional(),
+  trust_score: z.number().int().min(0).max(100).default(70),
+  affiliate_tag: z.string().nullable().optional(),
+});
+const priceSchema = z.object({
+  id: z.string().uuid().optional(),
+  product_id: z.string().uuid(),
+  vendor_id: z.string().uuid(),
+  price_ghs: z.number().positive(),
+  product_url: z.string().url(),
+  in_stock: z.boolean().default(true),
+});
+const historySchema = z.object({
+  product_id: z.string().uuid(),
+  vendor_id: z.string().uuid(),
+  price_ghs: z.number().positive(),
+  recorded_at: z.string().datetime().optional(),
+});
+const settingsSchema = z.object({
+  trending_count: z.number().int().min(1).max(50).optional(),
+  site_tagline: z.string().min(1).max(200).optional(),
+  footer_links: z.array(z.object({ label: z.string(), href: z.string() })).optional(),
+  featured_categories: z.array(z.string()).optional(),
+});
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({ resource: z.literal("products"), action: z.literal("create"), payload: productSchema }),
+  z.object({ resource: z.literal("products"), action: z.literal("update"), payload: productSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("products"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("vendors"), action: z.literal("create"), payload: vendorSchema }),
+  z.object({ resource: z.literal("vendors"), action: z.literal("update"), payload: vendorSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("vendors"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("prices"), action: z.literal("create"), payload: priceSchema }),
+  z.object({ resource: z.literal("prices"), action: z.literal("update"), payload: priceSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("prices"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("prices"), action: z.literal("bulk"), payload: z.object({ rows: z.array(priceSchema) }) }),
+  z.object({ resource: z.literal("history"), action: z.literal("create"), payload: historySchema }),
+  z.object({ resource: z.literal("history"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("users"), action: z.literal("set_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
+  z.object({ resource: z.literal("users"), action: z.literal("unset_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
+  z.object({ resource: z.literal("settings"), action: z.literal("update"), payload: settingsSchema }),
+]);
+
+export const Route = createFileRoute("/api/admin/resources")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const token = readToken(request);
+        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
+        const uid = await requireAdmin(token);
+        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
+
+        const url = new URL(request.url);
+        const resource = url.searchParams.get("resource");
+        const q = url.searchParams.get("q")?.trim() ?? "";
+        const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit") ?? 100)));
+        const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0));
+
+        const sb = supabaseAdmin;
+
+        if (resource === "products") {
+          let query = sb.from("products").select("*", { count: "exact" }).order("created_at", { ascending: false });
+          if (q) query = query.or(`name.ilike.%${q}%,brand.ilike.%${q}%,slug.ilike.%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "vendors") {
+          let query = sb.from("vendors").select("*", { count: "exact" }).order("name");
+          if (q) query = query.or(`name.ilike.%${q}%,slug.ilike.%${q}%,location.ilike.%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "prices") {
+          const productId = url.searchParams.get("product_id");
+          const vendorId = url.searchParams.get("vendor_id");
+          const stockOnly = url.searchParams.get("in_stock");
+          const stale = url.searchParams.get("stale"); // "1" => >7d
+          let query = sb.from("prices")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("last_updated", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          if (vendorId) query = query.eq("vendor_id", vendorId);
+          if (stockOnly === "true") query = query.eq("in_stock", true);
+          if (stockOnly === "false") query = query.eq("in_stock", false);
+          if (stale === "1") {
+            const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+            query = query.lt("last_updated", since);
+          }
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "history") {
+          const productId = url.searchParams.get("product_id");
+          let query = sb.from("price_history")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("recorded_at", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "clicks") {
+          const productId = url.searchParams.get("product_id");
+          const vendorId = url.searchParams.get("vendor_id");
+          let query = sb.from("click_events")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("created_at", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          if (vendorId) query = query.eq("vendor_id", vendorId);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "users") {
+          const page = Math.floor(offset / limit) + 1;
+          const { data: list, error: listErr } = await sb.auth.admin.listUsers({ page, perPage: limit });
+          if (listErr) return jsonResponse({ error: listErr.message }, 500);
+          const ids = list.users.map((u) => u.id);
+          const { data: roles } = await sb.from("user_roles").select("user_id, role").in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+          const rolesByUser = new Map<string, string[]>();
+          (roles ?? []).forEach((r) => {
+            const arr = rolesByUser.get(r.user_id) ?? [];
+            arr.push(r.role);
+            rolesByUser.set(r.user_id, arr);
+          });
+          const { data: alertsCounts } = await sb.from("price_alerts").select("user_id").in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+          const alertsByUser = new Map<string, number>();
+          (alertsCounts ?? []).forEach((a) => alertsByUser.set(a.user_id, (alertsByUser.get(a.user_id) ?? 0) + 1));
+          const filtered = q
+            ? list.users.filter((u) => u.email?.toLowerCase().includes(q.toLowerCase()))
+            : list.users;
+          const rows = filtered.map((u) => ({
+            id: u.id,
+            email: u.email ?? "",
+            created_at: u.created_at,
+            last_sign_in_at: u.last_sign_in_at ?? null,
+            roles: rolesByUser.get(u.id) ?? [],
+            alerts_count: alertsByUser.get(u.id) ?? 0,
+            email_confirmed: Boolean(u.email_confirmed_at),
+          }));
+          return jsonResponse({ rows, total: list.total ?? rows.length });
+        }
+
+        if (resource === "settings") {
+          const { data, error } = await sb.from("app_settings").select("*").eq("id", true).maybeSingle();
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ row: data });
+        }
+
+        if (resource === "lookups") {
+          const [{ data: products }, { data: vendors }] = await Promise.all([
+            sb.from("products").select("id, name, slug, brand").order("name").limit(2000),
+            sb.from("vendors").select("id, name, slug").order("name").limit(500),
+          ]);
+          return jsonResponse({ products: products ?? [], vendors: vendors ?? [] });
+        }
+
+        return jsonResponse({ error: "unknown_resource" }, 400);
+      },
+
+      POST: async ({ request }) => {
+        const token = readToken(request);
+        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
+        const uid = await requireAdmin(token);
+        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
+
+        const body = await request.json().catch(() => null);
+        const parsed = actionSchema.safeParse(body);
+        if (!parsed.success) {
+          return jsonResponse({ error: "invalid_body", details: parsed.error.flatten() }, 400);
+        }
+        const { resource, action } = parsed.data;
+        const payload = parsed.data.payload as Record<string, unknown>;
+        const sb = supabaseAdmin;
+
+        if (resource === "products") {
+          if (action === "create") {
+            const { data, error } = await sb.from("products").insert(payload as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const { id, ...rest } = payload as { id: string };
+            const { data, error } = await sb.from("products").update(rest as never).eq("id", id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("products").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "vendors") {
+          if (action === "create") {
+            const { data, error } = await sb.from("vendors").insert(payload as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const { id, ...rest } = payload as { id: string };
+            const { data, error } = await sb.from("vendors").update(rest as never).eq("id", id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("vendors").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "prices") {
+          if (action === "create") {
+            const { data, error } = await sb.from("prices").insert(payload as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const { id, ...rest } = payload as { id: string };
+            const { data, error } = await sb.from("prices").update(rest as never).eq("id", id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("prices").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+          if (action === "bulk") {
+            const rows = (payload as { rows: Array<Record<string, unknown>> }).rows;
+            if (rows.length === 0) return jsonResponse({ error: "no_rows" }, 400);
+            // Upsert by (product_id, vendor_id): try update by composite, otherwise insert.
+            // Simple approach: for each row, upsert via select-then-update/insert.
+            let updated = 0, inserted = 0, failed = 0;
+            const errors: string[] = [];
+            for (const row of rows) {
+              try {
+                const { data: existing } = await sb.from("prices")
+                  .select("id")
+                  .eq("product_id", row.product_id as string)
+                  .eq("vendor_id", row.vendor_id as string)
+                  .maybeSingle();
+                if (existing) {
+                  const { error } = await sb.from("prices").update(row as never).eq("id", existing.id);
+                  if (error) { failed++; errors.push(error.message); } else updated++;
+                } else {
+                  const { error } = await sb.from("prices").insert(row as never);
+                  if (error) { failed++; errors.push(error.message); } else inserted++;
+                }
+              } catch (e) {
+                failed++;
+                errors.push((e as Error).message);
+              }
+            }
+            return jsonResponse({ success: true, updated, inserted, failed, errors: errors.slice(0, 10) });
+          }
+        }
+
+        if (resource === "history") {
+          if (action === "create") {
+            const { data, error } = await sb.from("price_history").insert(payload as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("price_history").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "users") {
+          const p = payload as { user_id: string; role: "admin" | "user" };
+          if (action === "set_role") {
+            // Prevent self-demotion safety not enforced here for setting; only on unset.
+            const { error } = await sb.from("user_roles").upsert([{ user_id: p.user_id, role: p.role }], { onConflict: "user_id,role" });
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+          if (action === "unset_role") {
+            // Don't allow removing your own admin role if you're the last admin.
+            if (p.user_id === uid && p.role === "admin") {
+              const { count } = await sb.from("user_roles").select("id", { count: "exact", head: true }).eq("role", "admin");
+              if ((count ?? 0) <= 1) return jsonResponse({ error: "cannot_remove_last_admin" }, 400);
+            }
+            const { error } = await sb.from("user_roles").delete().eq("user_id", p.user_id).eq("role", p.role);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "settings" && action === "update") {
+          const updates = { ...payload, updated_at: new Date().toISOString() };
+          const { data, error } = await sb.from("app_settings").update(updates as never).eq("id", true).select().single();
+          if (error) return jsonResponse({ error: error.message }, 400);
+          return jsonResponse({ row: data });
+        }
+
+        return jsonResponse({ error: "unknown_action" }, 400);
+      },
+    },
+  },
+});
