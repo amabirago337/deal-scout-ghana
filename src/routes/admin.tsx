@@ -157,11 +157,10 @@ function AdminLayout() {
               ? location.pathname === item.to || location.pathname === `${item.to}/`
               : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
             return (
-              <Link
+              <a
                 key={item.to}
-                to={item.to}
-                /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-                {...({} as any)}
+                href={item.to}
+                className={cn(
                   "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors",
                   active
                     ? "bg-primary/10 font-medium text-primary"
@@ -171,7 +170,7 @@ function AdminLayout() {
               >
                 <item.icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
-              </Link>
+              </a>
             );
           })}
         </nav>
