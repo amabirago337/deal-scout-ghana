@@ -14,14 +14,17 @@ import { Route as DealsRouteImport } from './routes/deals'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as ApiSearchRouteImport } from './routes/api.search'
 import { Route as ApiDealsRouteImport } from './routes/api.deals'
 import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
 import { Route as ApiAdminRouteImport } from './routes/api.admin'
+import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
+import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
 
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
@@ -47,6 +50,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const ProductSlugRoute = ProductSlugRouteImport.update({
   id: '/product/$slug',
@@ -78,6 +86,11 @@ const ApiAdminRoute = ApiAdminRouteImport.update({
   path: '/api/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSystemRoute = AdminSystemRouteImport.update({
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiPublicRecomputeDealsRoute = ApiPublicRecomputeDealsRouteImport.update({
   id: '/api/public/recompute-deals',
   path: '/api/public/recompute-deals',
@@ -88,50 +101,63 @@ const ApiProductsSlugRoute = ApiProductsSlugRouteImport.update({
   path: '/api/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminDashboardRoute = ApiAdminDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => ApiAdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
-  '/api/admin': typeof ApiAdminRoute
+  '/admin/system': typeof AdminSystemRoute
+  '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
   '/api/search': typeof ApiSearchRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/admin/': typeof AdminIndexRoute
+  '/api/admin/dashboard': typeof ApiAdminDashboardRoute
   '/api/products/$slug': typeof ApiProductsSlugRoute
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
-  '/api/admin': typeof ApiAdminRoute
+  '/admin/system': typeof AdminSystemRoute
+  '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
   '/api/search': typeof ApiSearchRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/admin': typeof AdminIndexRoute
+  '/api/admin/dashboard': typeof ApiAdminDashboardRoute
   '/api/products/$slug': typeof ApiProductsSlugRoute
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
-  '/api/admin': typeof ApiAdminRoute
+  '/admin/system': typeof AdminSystemRoute
+  '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
   '/api/search': typeof ApiSearchRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/admin/': typeof AdminIndexRoute
+  '/api/admin/dashboard': typeof ApiAdminDashboardRoute
   '/api/products/$slug': typeof ApiProductsSlugRoute
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
@@ -143,27 +169,32 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/system'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
     | '/api/search'
     | '/category/$slug'
     | '/product/$slug'
+    | '/admin/'
+    | '/api/admin/dashboard'
     | '/api/products/$slug'
     | '/api/public/recompute-deals'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/system'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
     | '/api/search'
     | '/category/$slug'
     | '/product/$slug'
+    | '/admin'
+    | '/api/admin/dashboard'
     | '/api/products/$slug'
     | '/api/public/recompute-deals'
   id:
@@ -173,23 +204,26 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/system'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
     | '/api/search'
     | '/category/$slug'
     | '/product/$slug'
+    | '/admin/'
+    | '/api/admin/dashboard'
     | '/api/products/$slug'
     | '/api/public/recompute-deals'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AlertsRoute: typeof AlertsRoute
   DealsRoute: typeof DealsRoute
   SearchRoute: typeof SearchRoute
-  ApiAdminRoute: typeof ApiAdminRoute
+  ApiAdminRoute: typeof ApiAdminRouteWithChildren
   ApiAlertsRoute: typeof ApiAlertsRoute
   ApiDealsRoute: typeof ApiDealsRoute
   ApiSearchRoute: typeof ApiSearchRoute
@@ -236,6 +270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/product/$slug': {
       id: '/product/$slug'
       path: '/product/$slug'
@@ -278,6 +319,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/system': {
+      id: '/admin/system'
+      path: '/system'
+      fullPath: '/admin/system'
+      preLoaderRoute: typeof AdminSystemRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/public/recompute-deals': {
       id: '/api/public/recompute-deals'
       path: '/api/public/recompute-deals'
@@ -292,16 +340,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/dashboard': {
+      id: '/api/admin/dashboard'
+      path: '/dashboard'
+      fullPath: '/api/admin/dashboard'
+      preLoaderRoute: typeof ApiAdminDashboardRouteImport
+      parentRoute: typeof ApiAdminRoute
+    }
   }
 }
 
+interface AdminRouteChildren {
+  AdminSystemRoute: typeof AdminSystemRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminSystemRoute: AdminSystemRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface ApiAdminRouteChildren {
+  ApiAdminDashboardRoute: typeof ApiAdminDashboardRoute
+}
+
+const ApiAdminRouteChildren: ApiAdminRouteChildren = {
+  ApiAdminDashboardRoute: ApiAdminDashboardRoute,
+}
+
+const ApiAdminRouteWithChildren = ApiAdminRoute._addFileChildren(
+  ApiAdminRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   AlertsRoute: AlertsRoute,
   DealsRoute: DealsRoute,
   SearchRoute: SearchRoute,
-  ApiAdminRoute: ApiAdminRoute,
+  ApiAdminRoute: ApiAdminRouteWithChildren,
   ApiAlertsRoute: ApiAlertsRoute,
   ApiDealsRoute: ApiDealsRoute,
   ApiSearchRoute: ApiSearchRoute,

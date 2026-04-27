@@ -16,18 +16,30 @@ export type Database = {
     Tables: {
       app_settings: {
         Row: {
+          featured_categories: Json
+          footer_links: Json
           id: boolean
           recompute_bearer: string | null
+          site_tagline: string
+          trending_count: number
           updated_at: string
         }
         Insert: {
+          featured_categories?: Json
+          footer_links?: Json
           id?: boolean
           recompute_bearer?: string | null
+          site_tagline?: string
+          trending_count?: number
           updated_at?: string
         }
         Update: {
+          featured_categories?: Json
+          footer_links?: Json
           id?: boolean
           recompute_bearer?: string | null
+          site_tagline?: string
+          trending_count?: number
           updated_at?: string
         }
         Relationships: []
@@ -354,9 +366,42 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_site_settings: {
+        Row: {
+          featured_categories: Json | null
+          footer_links: Json | null
+          site_tagline: string | null
+          trending_count: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          featured_categories?: Json | null
+          footer_links?: Json | null
+          site_tagline?: string | null
+          trending_count?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          featured_categories?: Json | null
+          footer_links?: Json | null
+          site_tagline?: string | null
+          trending_count?: number | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      get_public_site_settings: {
+        Args: never
+        Returns: {
+          featured_categories: Json
+          footer_links: Json
+          site_tagline: string
+          trending_count: number
+          updated_at: string
+        }[]
+      }
       get_recompute_bearer: { Args: never; Returns: string }
       has_role: {
         Args: {
