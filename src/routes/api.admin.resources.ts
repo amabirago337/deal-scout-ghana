@@ -85,8 +85,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("prices"), action: z.literal("bulk"), payload: z.object({ rows: z.array(priceSchema) }) }),
   z.object({ resource: z.literal("history"), action: z.literal("create"), payload: historySchema }),
   z.object({ resource: z.literal("history"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
-  z.object({ resource: z.literal("users"), action: z.literal("set_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "moderator", "user"]) }) }),
-  z.object({ resource: z.literal("users"), action: z.literal("unset_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "moderator", "user"]) }) }),
+  z.object({ resource: z.literal("users"), action: z.literal("set_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
+  z.object({ resource: z.literal("users"), action: z.literal("unset_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
   z.object({ resource: z.literal("settings"), action: z.literal("update"), payload: settingsSchema }),
 ]);
 
@@ -329,10 +329,10 @@ export const Route = createFileRoute("/api/admin/resources")({
         }
 
         if (resource === "users") {
-          const p = payload as { user_id: string; role: "admin" | "moderator" | "user" };
+          const p = payload as { user_id: string; role: "admin" | "user" };
           if (action === "set_role") {
             // Prevent self-demotion safety not enforced here for setting; only on unset.
-            const { error } = await sb.from("user_roles").upsert({ user_id: p.user_id, role: p.role }, { onConflict: "user_id,role" });
+            const { error } = await sb.from("user_roles").upsert([{ user_id: p.user_id, role: p.role }], { onConflict: "user_id,role" });
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ success: true });
           }
