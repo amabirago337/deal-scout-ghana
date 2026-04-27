@@ -37,7 +37,7 @@ const productSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   brand: z.string().min(1),
-  category: z.enum(["phones", "tvs", "laptops", "audio", "appliances", "wearables", "gaming", "other"]),
+  category: z.enum(["phones", "tvs", "laptops", "audio", "appliances"]),
   image_url: z.string().url().nullable().optional(),
   description: z.string().nullable().optional(),
   specs: z.record(z.string(), z.unknown()).optional(),
