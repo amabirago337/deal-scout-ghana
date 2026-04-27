@@ -22,9 +22,13 @@ import { Route as ApiDealsRouteImport } from './routes/api.deals'
 import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
 import { Route as ApiAdminRouteImport } from './routes/api.admin'
 import { Route as AdminVendorsRouteImport } from './routes/admin.vendors'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminSystemRouteImport } from './routes/admin.system'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminPricesRouteImport } from './routes/admin.prices'
+import { Route as AdminHistoryRouteImport } from './routes/admin.history'
+import { Route as AdminClicksRouteImport } from './routes/admin.clicks'
 import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
 import { Route as ApiAdminResourcesRouteImport } from './routes/api.admin.resources'
@@ -95,9 +99,19 @@ const AdminVendorsRoute = AdminVendorsRouteImport.update({
   path: '/vendors',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSystemRoute = AdminSystemRouteImport.update({
   id: '/system',
   path: '/system',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminProductsRoute = AdminProductsRouteImport.update({
@@ -108,6 +122,16 @@ const AdminProductsRoute = AdminProductsRouteImport.update({
 const AdminPricesRoute = AdminPricesRouteImport.update({
   id: '/prices',
   path: '/prices',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminHistoryRoute = AdminHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminClicksRoute = AdminClicksRouteImport.update({
+  id: '/clicks',
+  path: '/clicks',
   getParentRoute: () => AdminRoute,
 } as any)
 const ApiPublicRecomputeDealsRoute = ApiPublicRecomputeDealsRouteImport.update({
@@ -137,9 +161,13 @@ export interface FileRoutesByFullPath {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/clicks': typeof AdminClicksRoute
+  '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
@@ -158,9 +186,13 @@ export interface FileRoutesByTo {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/clicks': typeof AdminClicksRoute
+  '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
@@ -181,9 +213,13 @@ export interface FileRoutesById {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/clicks': typeof AdminClicksRoute
+  '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
@@ -205,9 +241,13 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/clicks'
+    | '/admin/history'
     | '/admin/prices'
     | '/admin/products'
+    | '/admin/settings'
     | '/admin/system'
+    | '/admin/users'
     | '/admin/vendors'
     | '/api/admin'
     | '/api/alerts'
@@ -226,9 +266,13 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/clicks'
+    | '/admin/history'
     | '/admin/prices'
     | '/admin/products'
+    | '/admin/settings'
     | '/admin/system'
+    | '/admin/users'
     | '/admin/vendors'
     | '/api/admin'
     | '/api/alerts'
@@ -248,9 +292,13 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/clicks'
+    | '/admin/history'
     | '/admin/prices'
     | '/admin/products'
+    | '/admin/settings'
     | '/admin/system'
+    | '/admin/users'
     | '/admin/vendors'
     | '/api/admin'
     | '/api/alerts'
@@ -374,11 +422,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVendorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/system': {
       id: '/admin/system'
       path: '/system'
       fullPath: '/admin/system'
       preLoaderRoute: typeof AdminSystemRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/products': {
@@ -393,6 +455,20 @@ declare module '@tanstack/react-router' {
       path: '/prices'
       fullPath: '/admin/prices'
       preLoaderRoute: typeof AdminPricesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/history': {
+      id: '/admin/history'
+      path: '/history'
+      fullPath: '/admin/history'
+      preLoaderRoute: typeof AdminHistoryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/clicks': {
+      id: '/admin/clicks'
+      path: '/clicks'
+      fullPath: '/admin/clicks'
+      preLoaderRoute: typeof AdminClicksRouteImport
       parentRoute: typeof AdminRoute
     }
     '/api/public/recompute-deals': {
@@ -427,17 +503,25 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminClicksRoute: typeof AdminClicksRoute
+  AdminHistoryRoute: typeof AdminHistoryRoute
   AdminPricesRoute: typeof AdminPricesRoute
   AdminProductsRoute: typeof AdminProductsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSystemRoute: typeof AdminSystemRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AdminVendorsRoute: typeof AdminVendorsRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminClicksRoute: AdminClicksRoute,
+  AdminHistoryRoute: AdminHistoryRoute,
   AdminPricesRoute: AdminPricesRoute,
   AdminProductsRoute: AdminProductsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
   AdminSystemRoute: AdminSystemRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AdminVendorsRoute: AdminVendorsRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
