@@ -156,10 +156,15 @@ function AdminLayout() {
             const active = item.exact
               ? location.pathname === item.to || location.pathname === `${item.to}/`
               : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+            const LinkAny = Link as unknown as React.ComponentType<{
+              to: string;
+              className?: string;
+              children?: React.ReactNode;
+            }>;
             return (
-              <a
+              <LinkAny
                 key={item.to}
-                href={item.to}
+                to={item.to}
                 className={cn(
                   "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors",
                   active
@@ -170,7 +175,7 @@ function AdminLayout() {
               >
                 <item.icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
-              </a>
+              </LinkAny>
             );
           })}
         </nav>
