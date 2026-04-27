@@ -24,6 +24,7 @@ import { Route as ApiAdminRouteImport } from './routes/api.admin'
 import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
+import { Route as ApiAdminResourcesRouteImport } from './routes/api.admin.resources'
 import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
 
 const SearchRoute = SearchRouteImport.update({
@@ -101,6 +102,11 @@ const ApiProductsSlugRoute = ApiProductsSlugRouteImport.update({
   path: '/api/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminResourcesRoute = ApiAdminResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
+  getParentRoute: () => ApiAdminRoute,
+} as any)
 const ApiAdminDashboardRoute = ApiAdminDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/product/$slug': typeof ProductSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/api/admin/dashboard': typeof ApiAdminDashboardRoute
+  '/api/admin/resources': typeof ApiAdminResourcesRoute
   '/api/products/$slug': typeof ApiProductsSlugRoute
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/product/$slug': typeof ProductSlugRoute
   '/admin': typeof AdminIndexRoute
   '/api/admin/dashboard': typeof ApiAdminDashboardRoute
+  '/api/admin/resources': typeof ApiAdminResourcesRoute
   '/api/products/$slug': typeof ApiProductsSlugRoute
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/product/$slug': typeof ProductSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/api/admin/dashboard': typeof ApiAdminDashboardRoute
+  '/api/admin/resources': typeof ApiAdminResourcesRoute
   '/api/products/$slug': typeof ApiProductsSlugRoute
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
 }
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/'
     | '/api/admin/dashboard'
+    | '/api/admin/resources'
     | '/api/products/$slug'
     | '/api/public/recompute-deals'
   fileRoutesByTo: FileRoutesByTo
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin'
     | '/api/admin/dashboard'
+    | '/api/admin/resources'
     | '/api/products/$slug'
     | '/api/public/recompute-deals'
   id:
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/'
     | '/api/admin/dashboard'
+    | '/api/admin/resources'
     | '/api/products/$slug'
     | '/api/public/recompute-deals'
   fileRoutesById: FileRoutesById
@@ -340,6 +352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/resources': {
+      id: '/api/admin/resources'
+      path: '/resources'
+      fullPath: '/api/admin/resources'
+      preLoaderRoute: typeof ApiAdminResourcesRouteImport
+      parentRoute: typeof ApiAdminRoute
+    }
     '/api/admin/dashboard': {
       id: '/api/admin/dashboard'
       path: '/dashboard'
@@ -364,10 +383,12 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface ApiAdminRouteChildren {
   ApiAdminDashboardRoute: typeof ApiAdminDashboardRoute
+  ApiAdminResourcesRoute: typeof ApiAdminResourcesRoute
 }
 
 const ApiAdminRouteChildren: ApiAdminRouteChildren = {
   ApiAdminDashboardRoute: ApiAdminDashboardRoute,
+  ApiAdminResourcesRoute: ApiAdminResourcesRoute,
 }
 
 const ApiAdminRouteWithChildren = ApiAdminRoute._addFileChildren(
