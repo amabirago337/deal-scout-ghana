@@ -392,6 +392,16 @@ export type Database = {
       }
     }
     Functions: {
+      get_public_site_settings: {
+        Args: never
+        Returns: {
+          featured_categories: Json
+          footer_links: Json
+          site_tagline: string
+          trending_count: number
+          updated_at: string
+        }[]
+      }
       get_recompute_bearer: { Args: never; Returns: string }
       has_role: {
         Args: {
