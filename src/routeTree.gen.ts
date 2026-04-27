@@ -21,6 +21,7 @@ import { Route as ApiSearchRouteImport } from './routes/api.search'
 import { Route as ApiDealsRouteImport } from './routes/api.deals'
 import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
 import { Route as ApiAdminRouteImport } from './routes/api.admin'
+import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
 import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
@@ -85,6 +86,11 @@ const ApiAdminRoute = ApiAdminRouteImport.update({
   path: '/api/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSystemRoute = AdminSystemRouteImport.update({
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiPublicRecomputeDealsRoute = ApiPublicRecomputeDealsRouteImport.update({
   id: '/api/public/recompute-deals',
   path: '/api/public/recompute-deals',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/system': typeof AdminSystemRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/system': typeof AdminSystemRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/system': typeof AdminSystemRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/system'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/system'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/system'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
@@ -307,6 +319,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/system': {
+      id: '/admin/system'
+      path: '/system'
+      fullPath: '/admin/system'
+      preLoaderRoute: typeof AdminSystemRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/public/recompute-deals': {
       id: '/api/public/recompute-deals'
       path: '/api/public/recompute-deals'
@@ -332,10 +351,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminSystemRoute: typeof AdminSystemRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminSystemRoute: AdminSystemRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
