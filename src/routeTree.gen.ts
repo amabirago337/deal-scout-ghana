@@ -36,6 +36,7 @@ import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
 import { Route as ApiAdminResourcesRouteImport } from './routes/api.admin.resources'
 import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
+import { Route as ApiAdminScrapeScheduleRouteImport } from './routes/api.admin.scrape.schedule'
 import { Route as ApiAdminScrapeRunRouteImport } from './routes/api.admin.scrape.run'
 import { Route as ApiAdminScrapeReviewRouteImport } from './routes/api.admin.scrape.review'
 
@@ -174,6 +175,11 @@ const ApiAdminDashboardRoute = ApiAdminDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => ApiAdminRoute,
 } as any)
+const ApiAdminScrapeScheduleRoute = ApiAdminScrapeScheduleRouteImport.update({
+  id: '/scrape/schedule',
+  path: '/scrape/schedule',
+  getParentRoute: () => ApiAdminRoute,
+} as any)
 const ApiAdminScrapeRunRoute = ApiAdminScrapeRunRouteImport.update({
   id: '/scrape/run',
   path: '/scrape/run',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/api/public/scrape-cron': typeof ApiPublicScrapeCronRoute
   '/api/admin/scrape/review': typeof ApiAdminScrapeReviewRoute
   '/api/admin/scrape/run': typeof ApiAdminScrapeRunRoute
+  '/api/admin/scrape/schedule': typeof ApiAdminScrapeScheduleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -245,6 +252,7 @@ export interface FileRoutesByTo {
   '/api/public/scrape-cron': typeof ApiPublicScrapeCronRoute
   '/api/admin/scrape/review': typeof ApiAdminScrapeReviewRoute
   '/api/admin/scrape/run': typeof ApiAdminScrapeRunRoute
+  '/api/admin/scrape/schedule': typeof ApiAdminScrapeScheduleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/api/public/scrape-cron': typeof ApiPublicScrapeCronRoute
   '/api/admin/scrape/review': typeof ApiAdminScrapeReviewRoute
   '/api/admin/scrape/run': typeof ApiAdminScrapeRunRoute
+  '/api/admin/scrape/schedule': typeof ApiAdminScrapeScheduleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -310,6 +319,7 @@ export interface FileRouteTypes {
     | '/api/public/scrape-cron'
     | '/api/admin/scrape/review'
     | '/api/admin/scrape/run'
+    | '/api/admin/scrape/schedule'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/api/public/scrape-cron'
     | '/api/admin/scrape/review'
     | '/api/admin/scrape/run'
+    | '/api/admin/scrape/schedule'
   id:
     | '__root__'
     | '/'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/api/public/scrape-cron'
     | '/api/admin/scrape/review'
     | '/api/admin/scrape/run'
+    | '/api/admin/scrape/schedule'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -581,6 +593,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminDashboardRouteImport
       parentRoute: typeof ApiAdminRoute
     }
+    '/api/admin/scrape/schedule': {
+      id: '/api/admin/scrape/schedule'
+      path: '/scrape/schedule'
+      fullPath: '/api/admin/scrape/schedule'
+      preLoaderRoute: typeof ApiAdminScrapeScheduleRouteImport
+      parentRoute: typeof ApiAdminRoute
+    }
     '/api/admin/scrape/run': {
       id: '/api/admin/scrape/run'
       path: '/scrape/run'
@@ -633,6 +652,7 @@ interface ApiAdminRouteChildren {
   ApiAdminResourcesRoute: typeof ApiAdminResourcesRoute
   ApiAdminScrapeReviewRoute: typeof ApiAdminScrapeReviewRoute
   ApiAdminScrapeRunRoute: typeof ApiAdminScrapeRunRoute
+  ApiAdminScrapeScheduleRoute: typeof ApiAdminScrapeScheduleRoute
 }
 
 const ApiAdminRouteChildren: ApiAdminRouteChildren = {
@@ -640,6 +660,7 @@ const ApiAdminRouteChildren: ApiAdminRouteChildren = {
   ApiAdminResourcesRoute: ApiAdminResourcesRoute,
   ApiAdminScrapeReviewRoute: ApiAdminScrapeReviewRoute,
   ApiAdminScrapeRunRoute: ApiAdminScrapeRunRoute,
+  ApiAdminScrapeScheduleRoute: ApiAdminScrapeScheduleRoute,
 }
 
 const ApiAdminRouteWithChildren = ApiAdminRoute._addFileChildren(
@@ -665,3 +686,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
