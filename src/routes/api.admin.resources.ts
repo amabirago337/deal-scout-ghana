@@ -72,6 +72,17 @@ const settingsSchema = z.object({
   featured_categories: z.array(z.string()).optional(),
 });
 
+const scrapeTargetSchema = z.object({
+  id: z.string().uuid().optional(),
+  product_id: z.string().uuid(),
+  vendor_id: z.string().uuid(),
+  product_url: z.string().url().max(2000),
+  price_selector: z.string().max(500).nullable().optional(),
+  stock_selector: z.string().max(500).nullable().optional(),
+  engine: z.enum(["auto", "firecrawl", "fetch"]).default("auto"),
+  enabled: z.boolean().default(true),
+});
+
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("products"), action: z.literal("create"), payload: productSchema }),
   z.object({ resource: z.literal("products"), action: z.literal("update"), payload: productSchema.extend({ id: z.string().uuid() }) }),
