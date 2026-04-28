@@ -99,6 +99,9 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("users"), action: z.literal("set_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
   z.object({ resource: z.literal("users"), action: z.literal("unset_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
   z.object({ resource: z.literal("settings"), action: z.literal("update"), payload: settingsSchema }),
+  z.object({ resource: z.literal("scrape_targets"), action: z.literal("create"), payload: scrapeTargetSchema }),
+  z.object({ resource: z.literal("scrape_targets"), action: z.literal("update"), payload: scrapeTargetSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("scrape_targets"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
 export const Route = createFileRoute("/api/admin/resources")({
