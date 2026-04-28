@@ -25,6 +25,8 @@ import { Route as AdminVendorsRouteImport } from './routes/admin.vendors'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminScrapeTargetsRouteImport } from './routes/admin.scrape-targets'
+import { Route as AdminScrapeActivityRouteImport } from './routes/admin.scrape-activity'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminPricesRouteImport } from './routes/admin.prices'
 import { Route as AdminHistoryRouteImport } from './routes/admin.history'
@@ -117,6 +119,16 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminScrapeTargetsRoute = AdminScrapeTargetsRouteImport.update({
+  id: '/scrape-targets',
+  path: '/scrape-targets',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminScrapeActivityRoute = AdminScrapeActivityRouteImport.update({
+  id: '/scrape-activity',
+  path: '/scrape-activity',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsRoute = AdminProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -183,6 +195,8 @@ export interface FileRoutesByFullPath {
   '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/scrape-activity': typeof AdminScrapeActivityRoute
+  '/admin/scrape-targets': typeof AdminScrapeTargetsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
@@ -211,6 +225,8 @@ export interface FileRoutesByTo {
   '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/scrape-activity': typeof AdminScrapeActivityRoute
+  '/admin/scrape-targets': typeof AdminScrapeTargetsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
@@ -241,6 +257,8 @@ export interface FileRoutesById {
   '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/scrape-activity': typeof AdminScrapeActivityRoute
+  '/admin/scrape-targets': typeof AdminScrapeTargetsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
@@ -272,6 +290,8 @@ export interface FileRouteTypes {
     | '/admin/history'
     | '/admin/prices'
     | '/admin/products'
+    | '/admin/scrape-activity'
+    | '/admin/scrape-targets'
     | '/admin/settings'
     | '/admin/system'
     | '/admin/users'
@@ -300,6 +320,8 @@ export interface FileRouteTypes {
     | '/admin/history'
     | '/admin/prices'
     | '/admin/products'
+    | '/admin/scrape-activity'
+    | '/admin/scrape-targets'
     | '/admin/settings'
     | '/admin/system'
     | '/admin/users'
@@ -329,6 +351,8 @@ export interface FileRouteTypes {
     | '/admin/history'
     | '/admin/prices'
     | '/admin/products'
+    | '/admin/scrape-activity'
+    | '/admin/scrape-targets'
     | '/admin/settings'
     | '/admin/system'
     | '/admin/users'
@@ -480,6 +504,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/scrape-targets': {
+      id: '/admin/scrape-targets'
+      path: '/scrape-targets'
+      fullPath: '/admin/scrape-targets'
+      preLoaderRoute: typeof AdminScrapeTargetsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/scrape-activity': {
+      id: '/admin/scrape-activity'
+      path: '/scrape-activity'
+      fullPath: '/admin/scrape-activity'
+      preLoaderRoute: typeof AdminScrapeActivityRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/products': {
       id: '/admin/products'
       path: '/products'
@@ -565,6 +603,8 @@ interface AdminRouteChildren {
   AdminHistoryRoute: typeof AdminHistoryRoute
   AdminPricesRoute: typeof AdminPricesRoute
   AdminProductsRoute: typeof AdminProductsRoute
+  AdminScrapeActivityRoute: typeof AdminScrapeActivityRoute
+  AdminScrapeTargetsRoute: typeof AdminScrapeTargetsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSystemRoute: typeof AdminSystemRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -577,6 +617,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminHistoryRoute: AdminHistoryRoute,
   AdminPricesRoute: AdminPricesRoute,
   AdminProductsRoute: AdminProductsRoute,
+  AdminScrapeActivityRoute: AdminScrapeActivityRoute,
+  AdminScrapeTargetsRoute: AdminScrapeTargetsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSystemRoute: AdminSystemRoute,
   AdminUsersRoute: AdminUsersRoute,
@@ -623,3 +665,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
