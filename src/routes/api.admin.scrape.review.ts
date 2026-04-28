@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api/admin/scrape/review")({
           }).eq("product_id", run.product_id).eq("vendor_id", run.vendor_id);
           if (upErr) return jsonResponse({ error: upErr.message }, 400);
           await supabaseAdmin.from("scrape_runs").update({ status: "success", applied: true }).eq("id", runId);
-          await supabaseAdmin.rpc("recompute_deal_scores").catch(() => null);
+          try { await supabaseAdmin.rpc("recompute_deal_scores"); } catch { /* ignore */ }
           return jsonResponse({ success: true, applied: true });
         }
         // reject

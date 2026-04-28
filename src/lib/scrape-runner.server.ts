@@ -160,7 +160,7 @@ export async function runScrape(opts?: { targetIds?: string[]; vendorId?: string
 
   // Recompute deal scores so dashboards reflect new prices
   if (summary.applied > 0) {
-    await supabaseAdmin.rpc("recompute_deal_scores").catch(() => null);
+    try { await supabaseAdmin.rpc("recompute_deal_scores"); } catch { /* ignore */ }
   }
 
   return summary;
