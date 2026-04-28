@@ -229,7 +229,7 @@ function ProductPage() {
   const product = Route.useLoaderData();
   // Prefer the cheapest in-stock vendor for the "Best deal" hero.
   // Fall back to overall cheapest if everything is out of stock.
-  const inStockOffers = product.offers.filter((o) => o.in_stock);
+  const inStockOffers = product.offers.filter((o: typeof product.offers[number]) => o.in_stock);
   const bestOffer = inStockOffers[0] ?? product.offers[0];
   const priciestOffer = product.offers[product.offers.length - 1];
   const spread =
