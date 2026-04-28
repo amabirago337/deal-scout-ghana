@@ -310,6 +310,125 @@ export type Database = {
         }
         Relationships: []
       }
+      scrape_runs: {
+        Row: {
+          applied: boolean
+          engine_used: string | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          new_in_stock: boolean | null
+          new_price_ghs: number | null
+          new_product_url: string | null
+          old_in_stock: boolean | null
+          old_price_ghs: number | null
+          old_product_url: string | null
+          product_id: string
+          raw_excerpt: string | null
+          started_at: string
+          status: Database["public"]["Enums"]["scrape_status"]
+          target_id: string
+          vendor_id: string
+        }
+        Insert: {
+          applied?: boolean
+          engine_used?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          new_in_stock?: boolean | null
+          new_price_ghs?: number | null
+          new_product_url?: string | null
+          old_in_stock?: boolean | null
+          old_price_ghs?: number | null
+          old_product_url?: string | null
+          product_id: string
+          raw_excerpt?: string | null
+          started_at?: string
+          status?: Database["public"]["Enums"]["scrape_status"]
+          target_id: string
+          vendor_id: string
+        }
+        Update: {
+          applied?: boolean
+          engine_used?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          new_in_stock?: boolean | null
+          new_price_ghs?: number | null
+          new_product_url?: string | null
+          old_in_stock?: boolean | null
+          old_price_ghs?: number | null
+          old_product_url?: string | null
+          product_id?: string
+          raw_excerpt?: string | null
+          started_at?: string
+          status?: Database["public"]["Enums"]["scrape_status"]
+          target_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scrape_runs_target_id_fkey"
+            columns: ["target_id"]
+            isOneToOne: false
+            referencedRelation: "scrape_targets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scrape_targets: {
+        Row: {
+          consecutive_failures: number
+          created_at: string
+          enabled: boolean
+          engine: string
+          id: string
+          last_price_ghs: number | null
+          last_scraped_at: string | null
+          last_status: Database["public"]["Enums"]["scrape_status"] | null
+          price_selector: string | null
+          product_id: string
+          product_url: string
+          stock_selector: string | null
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          consecutive_failures?: number
+          created_at?: string
+          enabled?: boolean
+          engine?: string
+          id?: string
+          last_price_ghs?: number | null
+          last_scraped_at?: string | null
+          last_status?: Database["public"]["Enums"]["scrape_status"] | null
+          price_selector?: string | null
+          product_id: string
+          product_url: string
+          stock_selector?: string | null
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          consecutive_failures?: number
+          created_at?: string
+          enabled?: boolean
+          engine?: string
+          id?: string
+          last_price_ghs?: number | null
+          last_scraped_at?: string | null
+          last_status?: Database["public"]["Enums"]["scrape_status"] | null
+          price_selector?: string | null
+          product_id?: string
+          product_url?: string
+          stock_selector?: string | null
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -428,6 +547,7 @@ export type Database = {
       app_role: "admin" | "user"
       deal_label: "great_deal" | "fair" | "overpriced"
       product_category: "phones" | "tvs" | "laptops" | "audio" | "appliances"
+      scrape_status: "success" | "failed" | "skipped" | "needs_review"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -558,6 +678,7 @@ export const Constants = {
       app_role: ["admin", "user"],
       deal_label: ["great_deal", "fair", "overpriced"],
       product_category: ["phones", "tvs", "laptops", "audio", "appliances"],
+      scrape_status: ["success", "failed", "skipped", "needs_review"],
     },
   },
 } as const
