@@ -226,6 +226,36 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ products: products ?? [], vendors: vendors ?? [] });
         }
 
+        if (resource === "scrape_targets") {
+          const productId = url.searchParams.get("product_id");
+          const vendorId = url.searchParams.get("vendor_id");
+          let query = sb.from("scrape_targets")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("updated_at", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          if (vendorId) query = query.eq("vendor_id", vendorId);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "scrape_runs") {
+          const status = url.searchParams.get("status");
+          const productId = url.searchParams.get("product_id");
+          const vendorId = url.searchParams.get("vendor_id");
+          const since = url.searchParams.get("since"); // ISO date
+          let query = sb.from("scrape_runs")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("started_at", { ascending: false });
+          if (status) query = query.eq("status", status as "success" | "failed" | "skipped" | "needs_review");
+          if (productId) query = query.eq("product_id", productId);
+          if (vendorId) query = query.eq("vendor_id", vendorId);
+          if (since) query = query.gte("started_at", since);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
         return jsonResponse({ error: "unknown_resource" }, 400);
       },
 
