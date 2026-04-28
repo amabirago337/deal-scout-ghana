@@ -530,6 +530,18 @@ export type Database = {
         Returns: boolean
       }
       recompute_deal_scores: { Args: never; Returns: number }
+      schedule_scrape_cron: {
+        Args: { _bearer: string; _schedule?: string; _url: string }
+        Returns: string
+      }
+      scrape_cron_status: {
+        Args: never
+        Returns: {
+          active: boolean
+          jobname: string
+          schedule: string
+        }[]
+      }
       search_products: {
         Args: {
           brand_filter?: string
@@ -542,6 +554,7 @@ export type Database = {
           score: number
         }[]
       }
+      unschedule_scrape_cron: { Args: never; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "user"
