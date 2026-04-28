@@ -72,6 +72,17 @@ const settingsSchema = z.object({
   featured_categories: z.array(z.string()).optional(),
 });
 
+const scrapeTargetSchema = z.object({
+  id: z.string().uuid().optional(),
+  product_id: z.string().uuid(),
+  vendor_id: z.string().uuid(),
+  product_url: z.string().url().max(2000),
+  price_selector: z.string().max(500).nullable().optional(),
+  stock_selector: z.string().max(500).nullable().optional(),
+  engine: z.enum(["auto", "firecrawl", "fetch"]).default("auto"),
+  enabled: z.boolean().default(true),
+});
+
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("products"), action: z.literal("create"), payload: productSchema }),
   z.object({ resource: z.literal("products"), action: z.literal("update"), payload: productSchema.extend({ id: z.string().uuid() }) }),
@@ -88,6 +99,9 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("users"), action: z.literal("set_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
   z.object({ resource: z.literal("users"), action: z.literal("unset_role"), payload: z.object({ user_id: z.string().uuid(), role: z.enum(["admin", "user"]) }) }),
   z.object({ resource: z.literal("settings"), action: z.literal("update"), payload: settingsSchema }),
+  z.object({ resource: z.literal("scrape_targets"), action: z.literal("create"), payload: scrapeTargetSchema }),
+  z.object({ resource: z.literal("scrape_targets"), action: z.literal("update"), payload: scrapeTargetSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("scrape_targets"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
 export const Route = createFileRoute("/api/admin/resources")({
@@ -210,6 +224,36 @@ export const Route = createFileRoute("/api/admin/resources")({
             sb.from("vendors").select("id, name, slug").order("name").limit(500),
           ]);
           return jsonResponse({ products: products ?? [], vendors: vendors ?? [] });
+        }
+
+        if (resource === "scrape_targets") {
+          const productId = url.searchParams.get("product_id");
+          const vendorId = url.searchParams.get("vendor_id");
+          let query = sb.from("scrape_targets")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("updated_at", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          if (vendorId) query = query.eq("vendor_id", vendorId);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "scrape_runs") {
+          const status = url.searchParams.get("status");
+          const productId = url.searchParams.get("product_id");
+          const vendorId = url.searchParams.get("vendor_id");
+          const since = url.searchParams.get("since"); // ISO date
+          let query = sb.from("scrape_runs")
+            .select("*, products(name, slug), vendors(name, slug)", { count: "exact" })
+            .order("started_at", { ascending: false });
+          if (status) query = query.eq("status", status as "success" | "failed" | "skipped" | "needs_review");
+          if (productId) query = query.eq("product_id", productId);
+          if (vendorId) query = query.eq("vendor_id", vendorId);
+          if (since) query = query.gte("started_at", since);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
         return jsonResponse({ error: "unknown_resource" }, 400);
@@ -353,6 +397,25 @@ export const Route = createFileRoute("/api/admin/resources")({
           const { data, error } = await sb.from("app_settings").update(updates as never).eq("id", true).select().single();
           if (error) return jsonResponse({ error: error.message }, 400);
           return jsonResponse({ row: data });
+        }
+
+        if (resource === "scrape_targets") {
+          if (action === "create") {
+            const { data, error } = await sb.from("scrape_targets").insert(payload as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const { id, ...rest } = payload as { id: string };
+            const { data, error } = await sb.from("scrape_targets").update(rest as never).eq("id", id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("scrape_targets").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
         }
 
         return jsonResponse({ error: "unknown_action" }, 400);
