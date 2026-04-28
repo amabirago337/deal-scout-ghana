@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import {
   Shield, LayoutDashboard, Package, Store, Tag, History, MousePointerClick,
-  Users, Settings, Server, LogOut, Menu, X,
+  Users, Settings, Server, LogOut, Menu, X, Bot, Activity,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +32,8 @@ const NAV: NavItem[] = [
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/vendors", label: "Vendors", icon: Store },
   { to: "/admin/prices", label: "Prices", icon: Tag },
+  { to: "/admin/scrape-targets", label: "Scrape targets", icon: Bot },
+  { to: "/admin/scrape-activity", label: "Scrape activity", icon: Activity },
   { to: "/admin/history", label: "Price history", icon: History },
   { to: "/admin/clicks", label: "Click events", icon: MousePointerClick },
   { to: "/admin/users", label: "Users", icon: Users },
