@@ -399,6 +399,25 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ row: data });
         }
 
+        if (resource === "scrape_targets") {
+          if (action === "create") {
+            const { data, error } = await sb.from("scrape_targets").insert(payload as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const { id, ...rest } = payload as { id: string };
+            const { data, error } = await sb.from("scrape_targets").update(rest as never).eq("id", id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("scrape_targets").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
         return jsonResponse({ error: "unknown_action" }, 400);
       },
     },
