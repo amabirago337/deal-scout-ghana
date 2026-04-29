@@ -4,33 +4,14 @@
 // GET  ?resource=products|vendors|prices|history|clicks|users|settings&q=&limit=&offset=&...filters
 // POST { resource, action: "create"|"update"|"delete"|"bulk_prices"|"set_role"|"unset_role"|"update_settings", payload }
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
-
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-function readToken(req: Request): string | null {
-  const h = req.headers.get("authorization");
-  if (!h?.startsWith("Bearer ")) return null;
-  return h.slice(7).trim() || null;
-}
-async function requireAdmin(token: string): Promise<string | null> {
-  const sb = createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: u } = await sb.auth.getUser();
-  if (!u.user) return null;
-  const { data } = await supabaseAdmin
-    .from("user_roles").select("id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle();
-  return data ? u.user.id : null;
-}
+import {
+  guardAdmin,
+  jsonResponse,
+  requireAdmin,
+  withCsrfCookie,
+  supabaseAdmin,
+} from "@/lib/admin-auth.server";
 
 const productSchema = z.object({
   id: z.string().uuid().optional(),
