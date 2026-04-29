@@ -1,13 +1,14 @@
 // Server-only helpers for admin endpoints.
 // - requireAdmin: two-client pattern. Validates the JWT and the admin role via RLS-aware
 //   has_role() RPC using a user-scoped client; uses the admin client only after auth passes.
-// - requireCsrf: double-submit cookie CSRF check for unsafe methods.
+// - requireCsrf: signed, user-bound CSRF check for unsafe methods.
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export const CSRF_COOKIE = "pw_csrf";
 export const CSRF_HEADER = "x-csrf-token";
+const CSRF_TTL_MS = 8 * 60 * 60 * 1000;
 
 export function jsonResponse(data: unknown, status = 200, extraHeaders: HeadersInit = {}) {
   const headers = new Headers({ "Content-Type": "application/json" });
@@ -70,17 +71,56 @@ export async function requireAdmin(request: Request): Promise<
   return { ok: true, ctx: { userId: u.user.id, email: u.user.email ?? null } };
 }
 
-/**
- * Double-submit cookie CSRF check. Required on unsafe methods.
- * The browser only allows our origin's JS to read the cookie and echo it as a header,
- * so an attacker on another origin cannot forge a matching pair.
- */
-export function requireCsrf(request: Request): Response | null {
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+async function signCsrf(input: string): Promise<string> {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) throw new Error("Missing server CSRF signing secret");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input));
+  return bytesToHex(new Uint8Array(signature));
+}
+
+async function createCsrfToken(ctx: AdminContext): Promise<string> {
+  const expires = Date.now() + CSRF_TTL_MS;
+  const nonce = generateCsrfToken();
+  const signature = await signCsrf(`${ctx.userId}:${expires}:${nonce}`);
+  return `v1.${expires}.${nonce}.${signature}`;
+}
+
+async function verifyCsrfToken(token: string | null, ctx: AdminContext): Promise<boolean> {
+  if (!token) return false;
+  const [version, expiresRaw, nonce, signature] = token.split(".");
+  const expires = Number(expiresRaw);
+  if (version !== "v1" || !Number.isFinite(expires) || !nonce || !signature) return false;
+  if (expires < Date.now() || expires > Date.now() + CSRF_TTL_MS + 60_000) return false;
+  const expected = await signCsrf(`${ctx.userId}:${expires}:${nonce}`);
+  return constantTimeEqual(signature, expected);
+}
+
+/** Signed CSRF check. Required on unsafe methods and bound to the authenticated admin. */
+export async function requireCsrf(request: Request, ctx: AdminContext): Promise<Response | null> {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
-  const cookie = readCookie(request, CSRF_COOKIE);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) return jsonResponse({ error: "csrf_failed" }, 403);
   const header = request.headers.get(CSRF_HEADER);
-  if (!cookie || !header || cookie.length < 16 || cookie !== header) {
+  if (!(await verifyCsrfToken(header, ctx))) {
     return jsonResponse({ error: "csrf_failed" }, 403);
   }
   return null;
@@ -101,15 +141,16 @@ function generateCsrfToken(): string {
 }
 
 /**
- * Wrap a response, adding a CSRF cookie if the request did not have one.
- * The cookie is readable by JS (no HttpOnly) — that's required for the
- * double-submit pattern. SameSite=Strict prevents cross-site sends.
+ * Wrap a response, adding a signed CSRF token header (and best-effort cookie) for safe methods.
+ * The response header works reliably in embedded previews where strict cookies may be blocked.
  */
-export function withCsrfCookie(request: Request, response: Response): Response {
-  if (hasCsrfCookie(request)) return response;
-  const token = generateCsrfToken();
-  const cookie = `${CSRF_COOKIE}=${token}; Path=/; SameSite=Strict; Secure; Max-Age=${60 * 60 * 8}`;
-  response.headers.append("Set-Cookie", cookie);
+export async function withCsrfToken(request: Request, response: Response, ctx: AdminContext): Promise<Response> {
+  const token = await createCsrfToken(ctx);
+  response.headers.set(CSRF_HEADER, token);
+  if (!hasCsrfCookie(request)) {
+    const cookie = `${CSRF_COOKIE}=${token}; Path=/; SameSite=None; Secure; Max-Age=${60 * 60 * 8}`;
+    response.headers.append("Set-Cookie", cookie);
+  }
   return response;
 }
 
@@ -120,10 +161,10 @@ export async function guardAdmin(
 ): Promise<Response> {
   const auth = await requireAdmin(request);
   if (!auth.ok) return auth.response;
-  const csrfFail = requireCsrf(request);
+  const csrfFail = await requireCsrf(request, auth.ctx);
   if (csrfFail) return csrfFail;
   const res = await handler(auth.ctx);
-  return withCsrfCookie(request, res);
+  return withCsrfToken(request, res, auth.ctx);
 }
 
 export { supabaseAdmin };
