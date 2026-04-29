@@ -240,20 +240,17 @@ export const Route = createFileRoute("/api/admin/resources")({
         return jsonResponse({ error: "unknown_resource" }, 400);
       },
 
-      POST: async ({ request }) => {
-        const token = readToken(request);
-        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
-        const uid = await requireAdmin(token);
-        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
-
-        const body = await request.json().catch(() => null);
-        const parsed = actionSchema.safeParse(body);
-        if (!parsed.success) {
-          return jsonResponse({ error: "invalid_body", details: parsed.error.flatten() }, 400);
-        }
-        const { resource, action } = parsed.data;
-        const payload = parsed.data.payload as Record<string, unknown>;
-        const sb = supabaseAdmin;
+      POST: async ({ request }) =>
+        guardAdmin(request, async (ctx) => {
+          const uid = ctx.userId;
+          const body = await request.json().catch(() => null);
+          const parsed = actionSchema.safeParse(body);
+          if (!parsed.success) {
+            return jsonResponse({ error: "invalid_body", details: parsed.error.flatten() }, 400);
+          }
+          const { resource, action } = parsed.data;
+          const payload = parsed.data.payload as Record<string, unknown>;
+          const sb = supabaseAdmin;
 
         if (resource === "products") {
           if (action === "create") {
