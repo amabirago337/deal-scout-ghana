@@ -89,10 +89,10 @@ export const Route = createFileRoute("/api/admin/resources")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const token = readToken(request);
-        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
-        const uid = await requireAdmin(token);
-        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+        // Seed CSRF cookie on first authenticated GET so the client can echo it on writes.
+        const wrap = (r: Response) => withCsrfCookie(request, r);
 
         const url = new URL(request.url);
         const resource = url.searchParams.get("resource");
@@ -396,8 +396,8 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
         }
 
-        return jsonResponse({ error: "unknown_action" }, 400);
-      },
+          return jsonResponse({ error: "unknown_action" }, 400);
+        }),
     },
   },
 });
