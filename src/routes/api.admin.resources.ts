@@ -4,33 +4,14 @@
 // GET  ?resource=products|vendors|prices|history|clicks|users|settings&q=&limit=&offset=&...filters
 // POST { resource, action: "create"|"update"|"delete"|"bulk_prices"|"set_role"|"unset_role"|"update_settings", payload }
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
-
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-function readToken(req: Request): string | null {
-  const h = req.headers.get("authorization");
-  if (!h?.startsWith("Bearer ")) return null;
-  return h.slice(7).trim() || null;
-}
-async function requireAdmin(token: string): Promise<string | null> {
-  const sb = createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: u } = await sb.auth.getUser();
-  if (!u.user) return null;
-  const { data } = await supabaseAdmin
-    .from("user_roles").select("id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle();
-  return data ? u.user.id : null;
-}
+import {
+  guardAdmin,
+  jsonResponse,
+  requireAdmin,
+  withCsrfCookie,
+  supabaseAdmin,
+} from "@/lib/admin-auth.server";
 
 const productSchema = z.object({
   id: z.string().uuid().optional(),
@@ -108,10 +89,9 @@ export const Route = createFileRoute("/api/admin/resources")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const token = readToken(request);
-        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
-        const uid = await requireAdmin(token);
-        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
+        const inner = async (): Promise<Response> => {
 
         const url = new URL(request.url);
         const resource = url.searchParams.get("resource");
@@ -256,23 +236,23 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
-        return jsonResponse({ error: "unknown_resource" }, 400);
+          return jsonResponse({ error: "unknown_resource" }, 400);
+        };
+        // Seed the CSRF cookie on safe authenticated requests so writes can echo it.
+        return withCsrfCookie(request, await inner());
       },
 
-      POST: async ({ request }) => {
-        const token = readToken(request);
-        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
-        const uid = await requireAdmin(token);
-        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
-
-        const body = await request.json().catch(() => null);
-        const parsed = actionSchema.safeParse(body);
-        if (!parsed.success) {
-          return jsonResponse({ error: "invalid_body", details: parsed.error.flatten() }, 400);
-        }
-        const { resource, action } = parsed.data;
-        const payload = parsed.data.payload as Record<string, unknown>;
-        const sb = supabaseAdmin;
+      POST: async ({ request }) =>
+        guardAdmin(request, async (ctx) => {
+          const uid = ctx.userId;
+          const body = await request.json().catch(() => null);
+          const parsed = actionSchema.safeParse(body);
+          if (!parsed.success) {
+            return jsonResponse({ error: "invalid_body", details: parsed.error.flatten() }, 400);
+          }
+          const { resource, action } = parsed.data;
+          const payload = parsed.data.payload as Record<string, unknown>;
+          const sb = supabaseAdmin;
 
         if (resource === "products") {
           if (action === "create") {
@@ -418,8 +398,8 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
         }
 
-        return jsonResponse({ error: "unknown_action" }, 400);
-      },
+          return jsonResponse({ error: "unknown_action" }, 400);
+        }),
     },
   },
 });
