@@ -1,50 +1,19 @@
 // REST: /api/admin/dashboard — aggregated analytics for the admin landing page.
-// Auth: Bearer <user_jwt>; user must be admin.
+// Auth: Bearer <user_jwt>; user must be admin (validated via has_role under user session).
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function readToken(request: Request): string | null {
-  const h = request.headers.get("authorization");
-  if (!h?.startsWith("Bearer ")) return null;
-  return h.slice("Bearer ".length).trim() || null;
-}
-
-async function requireAdmin(token: string): Promise<string | null> {
-  const sb = createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } }
-  );
-  const { data: u } = await sb.auth.getUser();
-  if (!u.user) return null;
-  const { data } = await supabaseAdmin
-    .from("user_roles").select("id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle();
-  return data ? u.user.id : null;
-}
+import { jsonResponse, requireAdmin, supabaseAdmin, withCsrfCookie } from "@/lib/admin-auth.server";
 
 export const Route = createFileRoute("/api/admin/dashboard")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const token = readToken(request);
-        if (!token) return jsonResponse({ error: "unauthorized" }, 401);
-        const uid = await requireAdmin(token);
-        if (!uid) return jsonResponse({ error: "forbidden" }, 403);
+        const auth = await requireAdmin(request);
+        if (!auth.ok) return auth.response;
 
         const sb = supabaseAdmin;
         const since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
         const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-        // Counts
         const [
           productsRes, vendorsRes, pricesRes, alertsActiveRes, clicks30Res, clicks7Res, profilesRes,
         ] = await Promise.all([
@@ -57,12 +26,10 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           sb.from("profiles").select("id", { count: "exact", head: true }),
         ]);
 
-        // Deal label distribution
         const { data: labels } = await sb.from("deal_scores").select("label");
         const labelCounts: Record<string, number> = { great_deal: 0, fair: 0, overpriced: 0 };
         (labels ?? []).forEach((r) => { labelCounts[r.label] = (labelCounts[r.label] ?? 0) + 1; });
 
-        // Top 10 vendors by clicks (30d)
         const { data: topVendorClicks } = await sb
           .from("click_events").select("vendor_id").gte("created_at", since30);
         const vendorTally = new Map<string, number>();
@@ -80,7 +47,6 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           })).sort((a, b) => b.clicks - a.clicks);
         }
 
-        // Daily clicks (last 14 days)
         const since14 = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
         const { data: clicksDaily } = await sb
           .from("click_events").select("created_at").gte("created_at", since14);
@@ -95,23 +61,20 @@ export const Route = createFileRoute("/api/admin/dashboard")({
         });
         const dailyClicks = Array.from(dailyMap.entries()).map(([date, count]) => ({ date, count }));
 
-        // Recent activity: last 5 alerts, last 5 products
         const { data: recentAlerts } = await sb
           .from("price_alerts")
           .select("id, target_price_ghs, created_at, product_id, products(name, slug)")
           .order("created_at", { ascending: false }).limit(5);
 
-        // Stale prices (>7 days old)
         const { count: staleCount } = await sb
           .from("prices").select("id", { count: "exact", head: true })
           .lt("last_updated", since7);
 
-        // Out-of-stock count
         const { count: oosCount } = await sb
           .from("prices").select("id", { count: "exact", head: true })
           .eq("in_stock", false);
 
-        return jsonResponse({
+        const res = jsonResponse({
           counts: {
             products: productsRes.count ?? 0,
             vendors: vendorsRes.count ?? 0,
@@ -128,6 +91,7 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           dailyClicks,
           recentAlerts: recentAlerts ?? [],
         });
+        return withCsrfCookie(request, res);
       },
     },
   },
