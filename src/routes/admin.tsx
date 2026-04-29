@@ -48,20 +48,39 @@ function AdminLayout() {
   const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
 
+  const loadAdminRole = async (userId: string) => {
+    const roleQuery = supabase
+      .from("user_roles").select("id").eq("user_id", userId).eq("role", "admin").maybeSingle();
+    const timeout = new Promise<{ data: null; error: Error }>((resolve) => {
+      window.setTimeout(() => resolve({ data: null, error: new Error("role_check_timeout") }), 8000);
+    });
+    const { data: r, error } = await Promise.race([roleQuery, timeout]);
+    return !error && Boolean(r);
+  };
+
   // Close mobile nav on route change
   useEffect(() => { setNavOpen(false); }, [location.pathname]);
 
   useEffect(() => {
     let mounted = true;
     void (async () => {
-      const { data } = await supabase.auth.getSession();
+      const sessionQuery = supabase.auth.getSession();
+      const timeout = new Promise<{ data: { session: null }; error: Error }>((resolve) => {
+        window.setTimeout(() => resolve({ data: { session: null }, error: new Error("session_timeout") }), 8000);
+      });
+      const { data, error } = await Promise.race([sessionQuery, timeout]);
       if (!mounted) return;
+      if (error) {
+        setUser(null);
+        setIsAdmin(false);
+        setAuthLoading(false);
+        return;
+      }
       const u = data.session?.user ?? null;
       setUser(u);
       if (u) {
-        const { data: r } = await supabase
-          .from("user_roles").select("id").eq("user_id", u.id).eq("role", "admin").maybeSingle();
-        if (mounted) setIsAdmin(Boolean(r));
+        const admin = await loadAdminRole(u.id);
+        if (mounted) setIsAdmin(admin);
       } else {
         setIsAdmin(false);
       }
@@ -70,7 +89,17 @@ function AdminLayout() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       const u = session?.user ?? null;
       setUser(u);
-      if (!u) setIsAdmin(false);
+      if (!u) {
+        setIsAdmin(false);
+        setAuthLoading(false);
+        return;
+      }
+      void loadAdminRole(u.id).then((admin) => {
+        if (mounted) {
+          setIsAdmin(admin);
+          setAuthLoading(false);
+        }
+      });
     });
     return () => { mounted = false; sub.subscription.unsubscribe(); };
   }, []);

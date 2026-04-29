@@ -1,7 +1,7 @@
 // REST: /api/admin/dashboard — aggregated analytics for the admin landing page.
 // Auth: Bearer <user_jwt>; user must be admin (validated via has_role under user session).
 import { createFileRoute } from "@tanstack/react-router";
-import { jsonResponse, requireAdmin, supabaseAdmin, withCsrfCookie } from "@/lib/admin-auth.server";
+import { jsonResponse, requireAdmin, supabaseAdmin, withCsrfToken } from "@/lib/admin-auth.server";
 
 export const Route = createFileRoute("/api/admin/dashboard")({
   server: {
@@ -91,7 +91,7 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           dailyClicks,
           recentAlerts: recentAlerts ?? [],
         });
-        return withCsrfCookie(request, res);
+        return withCsrfToken(request, res, auth.ctx);
       },
     },
   },
