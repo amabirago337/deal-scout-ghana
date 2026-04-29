@@ -54,14 +54,20 @@ function AdminLayout() {
   useEffect(() => {
     let mounted = true;
     void (async () => {
-      const { data } = await supabase.auth.getSession();
+      const { data, error } = await supabase.auth.getSession();
       if (!mounted) return;
+      if (error) {
+        setUser(null);
+        setIsAdmin(false);
+        setAuthLoading(false);
+        return;
+      }
       const u = data.session?.user ?? null;
       setUser(u);
       if (u) {
-        const { data: r } = await supabase
+        const { data: r, error: roleError } = await supabase
           .from("user_roles").select("id").eq("user_id", u.id).eq("role", "admin").maybeSingle();
-        if (mounted) setIsAdmin(Boolean(r));
+        if (mounted) setIsAdmin(!roleError && Boolean(r));
       } else {
         setIsAdmin(false);
       }
