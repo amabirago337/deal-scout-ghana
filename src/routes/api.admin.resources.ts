@@ -91,8 +91,7 @@ export const Route = createFileRoute("/api/admin/resources")({
       GET: async ({ request }) => {
         const auth = await requireAdmin(request);
         if (!auth.ok) return auth.response;
-        // Seed CSRF cookie on first authenticated GET so the client can echo it on writes.
-        const wrap = (r: Response) => withCsrfCookie(request, r);
+        const inner = async (): Promise<Response> => {
 
         const url = new URL(request.url);
         const resource = url.searchParams.get("resource");
@@ -237,7 +236,10 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
-        return jsonResponse({ error: "unknown_resource" }, 400);
+          return jsonResponse({ error: "unknown_resource" }, 400);
+        };
+        // Seed the CSRF cookie on safe authenticated requests so writes can echo it.
+        return withCsrfCookie(request, await inner());
       },
 
       POST: async ({ request }) =>
