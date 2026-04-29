@@ -9,7 +9,7 @@ import {
   guardAdmin,
   jsonResponse,
   requireAdmin,
-  withCsrfCookie,
+  withCsrfToken,
   supabaseAdmin,
 } from "@/lib/admin-auth.server";
 
@@ -238,8 +238,8 @@ export const Route = createFileRoute("/api/admin/resources")({
 
           return jsonResponse({ error: "unknown_resource" }, 400);
         };
-        // Seed the CSRF cookie on safe authenticated requests so writes can echo it.
-        return withCsrfCookie(request, await inner());
+        // Seed a signed CSRF token on safe authenticated requests so writes can echo it.
+        return withCsrfToken(request, await inner(), auth.ctx);
       },
 
       POST: async ({ request }) =>
