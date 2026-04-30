@@ -10,6 +10,7 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
+      "X-PriceWise-Admin-Request": "1",
       ...(init?.headers ?? {}),
     },
   });

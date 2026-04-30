@@ -56,13 +56,15 @@ export async function requireAdmin(request: Request): Promise<
 }
 
 /**
- * Same-origin check for unsafe methods. Combined with the required Bearer JWT
- * (which browsers will not send cross-site automatically), this is sufficient
- * CSRF protection without a stateful token.
+ * CSRF check for unsafe methods. Admin writes must be sent by our browser
+ * helper with a non-simple custom header plus Bearer JWT. Cross-site forms
+ * cannot send either, and cross-site fetches with this header require CORS.
  */
 export function requireCsrf(request: Request): Response | null {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+  if (request.headers.get("x-pricewise-admin-request") === "1") return null;
+
   const reqOrigin = new URL(request.url).origin;
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
