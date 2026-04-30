@@ -53,6 +53,12 @@ const settingsSchema = z.object({
   featured_categories: z.array(z.string()).optional(),
 });
 
+const brandSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(100),
+  slug: z.string().min(1).max(120).optional(),
+});
+
 const scrapeTargetSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
@@ -83,7 +89,14 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("scrape_targets"), action: z.literal("create"), payload: scrapeTargetSchema }),
   z.object({ resource: z.literal("scrape_targets"), action: z.literal("update"), payload: scrapeTargetSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("scrape_targets"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("brands"), action: z.literal("create"), payload: brandSchema }),
+  z.object({ resource: z.literal("brands"), action: z.literal("update"), payload: brandSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("brands"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
+
+function slugifyBrand(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
 
 export const Route = createFileRoute("/api/admin/resources")({
   server: {
