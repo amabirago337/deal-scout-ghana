@@ -27,6 +27,8 @@ type Product = {
   created_at: string;
 };
 
+type Brand = { id: string; name: string; slug: string };
+
 const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
 
 type FormState = {
@@ -41,6 +43,7 @@ type FormState = {
 };
 
 const blank: FormState = { slug: "", name: "", brand: "", category: "phones", image_url: "", description: "", specsJson: "{}" };
+const ADD_BRAND_SENTINEL = "__add_brand__";
 
 function ProductsAdmin() {
   const [rows, setRows] = useState<Product[]>([]);
@@ -50,6 +53,10 @@ function ProductsAdmin() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(blank);
   const [busy, setBusy] = useState(false);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  const [addBrandOpen, setAddBrandOpen] = useState(false);
+  const [newBrand, setNewBrand] = useState("");
+  const [addingBrand, setAddingBrand] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,7 +73,18 @@ function ProductsAdmin() {
     }
   }, [q]);
 
+  const loadBrands = useCallback(async () => {
+    try {
+      const r = await adminFetch<{ rows: Brand[] }>(`/api/admin/resources?resource=brands&limit=500`);
+      setBrands(r.rows);
+    } catch (e) {
+      // non-fatal
+      console.warn("brands load failed", e);
+    }
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void loadBrands(); }, [loadBrands]);
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Product) => {
@@ -79,12 +97,42 @@ function ProductsAdmin() {
     setOpen(true);
   };
 
+  const onBrandChange = (v: string) => {
+    if (v === ADD_BRAND_SENTINEL) {
+      setNewBrand("");
+      setAddBrandOpen(true);
+      return;
+    }
+    setForm({ ...form, brand: v });
+  };
+
+  const submitNewBrand = async () => {
+    const name = newBrand.trim();
+    if (!name) return;
+    setAddingBrand(true);
+    try {
+      const r = await adminFetch<{ row: Brand }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "brands", action: "create", payload: { name } }),
+      });
+      setBrands((prev) => [...prev, r.row].sort((a, b) => a.name.localeCompare(b.name)));
+      setForm((f) => ({ ...f, brand: r.row.name }));
+      setAddBrandOpen(false);
+      toast.success("Brand added");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAddingBrand(false);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     try {
       let specs: Record<string, unknown> = {};
       try { specs = form.specsJson.trim() ? JSON.parse(form.specsJson) : {}; }
       catch { throw new Error("Specs must be valid JSON"); }
+      if (!form.brand.trim()) throw new Error("Brand is required");
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(),
@@ -122,6 +170,13 @@ function ProductsAdmin() {
       toast.error((e as Error).message);
     }
   };
+
+  // Brand options include the currently-selected brand even if it isn't in the brands table yet.
+  const brandOptions = (() => {
+    const names = new Set(brands.map((b) => b.name));
+    if (form.brand && !names.has(form.brand)) names.add(form.brand);
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  })();
 
   return (
     <div className="space-y-4">
@@ -198,7 +253,19 @@ function ProductsAdmin() {
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="Brand"><Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></Field>
+            <Field label="Brand">
+              <Select value={form.brand || undefined} onValueChange={onBrandChange}>
+                <SelectTrigger><SelectValue placeholder="Select a brand…" /></SelectTrigger>
+                <SelectContent>
+                  {brandOptions.map((name) => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                  <SelectItem value={ADD_BRAND_SENTINEL} className="text-primary">
+                    + Add new brand…
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="iphone-15-pro" /></Field>
             <Field label="Category">
               <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v as FormState["category"] })}>
@@ -219,6 +286,27 @@ function ProductsAdmin() {
             <Button onClick={save} disabled={busy}>
               {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
               {form.id ? "Save changes" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addBrandOpen} onOpenChange={setAddBrandOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add a new brand</DialogTitle></DialogHeader>
+          <Field label="Brand name">
+            <Input
+              autoFocus
+              value={newBrand}
+              onChange={(e) => setNewBrand(e.target.value)}
+              placeholder="e.g. Samsung"
+              onKeyDown={(e) => { if (e.key === "Enter") void submitNewBrand(); }}
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAddBrandOpen(false)} disabled={addingBrand}>Cancel</Button>
+            <Button onClick={submitNewBrand} disabled={addingBrand || !newBrand.trim()}>
+              {addingBrand && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add brand
             </Button>
           </DialogFooter>
         </DialogContent>

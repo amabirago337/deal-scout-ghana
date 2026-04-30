@@ -53,6 +53,12 @@ const settingsSchema = z.object({
   featured_categories: z.array(z.string()).optional(),
 });
 
+const brandSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(100),
+  slug: z.string().min(1).max(120).optional(),
+});
+
 const scrapeTargetSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
@@ -83,7 +89,14 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ resource: z.literal("scrape_targets"), action: z.literal("create"), payload: scrapeTargetSchema }),
   z.object({ resource: z.literal("scrape_targets"), action: z.literal("update"), payload: scrapeTargetSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("scrape_targets"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("brands"), action: z.literal("create"), payload: brandSchema }),
+  z.object({ resource: z.literal("brands"), action: z.literal("update"), payload: brandSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("brands"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
+
+function slugifyBrand(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
 
 export const Route = createFileRoute("/api/admin/resources")({
   server: {
@@ -199,11 +212,20 @@ export const Route = createFileRoute("/api/admin/resources")({
         }
 
         if (resource === "lookups") {
-          const [{ data: products }, { data: vendors }] = await Promise.all([
+          const [{ data: products }, { data: vendors }, { data: brands }] = await Promise.all([
             sb.from("products").select("id, name, slug, brand").order("name").limit(2000),
             sb.from("vendors").select("id, name, slug").order("name").limit(500),
+            sb.from("brands").select("id, name, slug").order("name").limit(1000),
           ]);
-          return jsonResponse({ products: products ?? [], vendors: vendors ?? [] });
+          return jsonResponse({ products: products ?? [], vendors: vendors ?? [], brands: brands ?? [] });
+        }
+
+        if (resource === "brands") {
+          let query = sb.from("brands").select("*", { count: "exact" }).order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
         if (resource === "scrape_targets") {
@@ -393,6 +415,30 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
           if (action === "delete") {
             const { error } = await sb.from("scrape_targets").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "brands") {
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string };
+            const slug = (p.slug && p.slug.trim()) || slugifyBrand(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sb.from("brands").insert({ name: p.name.trim(), slug } as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            const { data, error } = await sb.from("brands").update(updates as never).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("brands").delete().eq("id", (payload as { id: string }).id);
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ success: true });
           }
