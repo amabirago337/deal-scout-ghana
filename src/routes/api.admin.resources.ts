@@ -212,11 +212,20 @@ export const Route = createFileRoute("/api/admin/resources")({
         }
 
         if (resource === "lookups") {
-          const [{ data: products }, { data: vendors }] = await Promise.all([
+          const [{ data: products }, { data: vendors }, { data: brands }] = await Promise.all([
             sb.from("products").select("id, name, slug, brand").order("name").limit(2000),
             sb.from("vendors").select("id, name, slug").order("name").limit(500),
+            sb.from("brands").select("id, name, slug").order("name").limit(1000),
           ]);
-          return jsonResponse({ products: products ?? [], vendors: vendors ?? [] });
+          return jsonResponse({ products: products ?? [], vendors: vendors ?? [], brands: brands ?? [] });
+        }
+
+        if (resource === "brands") {
+          let query = sb.from("brands").select("*", { count: "exact" }).order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
         if (resource === "scrape_targets") {
