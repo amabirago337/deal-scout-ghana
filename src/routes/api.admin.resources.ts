@@ -420,6 +420,30 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
         }
 
+        if (resource === "brands") {
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string };
+            const slug = (p.slug && p.slug.trim()) || slugifyBrand(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sb.from("brands").insert({ name: p.name.trim(), slug } as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            const { data, error } = await sb.from("brands").update(updates as never).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("brands").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
           return jsonResponse({ error: "unknown_action" }, 400);
         }),
     },
