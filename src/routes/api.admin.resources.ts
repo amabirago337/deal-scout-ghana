@@ -70,7 +70,7 @@ const scrapeTargetSchema = z.object({
   enabled: z.boolean().default(true),
 });
 
-const actionSchema = z.discriminatedUnion("action", [
+const actionSchema = z.union([
   z.object({ resource: z.literal("products"), action: z.literal("create"), payload: productSchema }),
   z.object({ resource: z.literal("products"), action: z.literal("update"), payload: productSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("products"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
