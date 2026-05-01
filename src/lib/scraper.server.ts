@@ -43,13 +43,12 @@ async function scrapeWithFirecrawl(input: ScrapeInput): Promise<ScrapeResult> {
         {
           type: "json",
           prompt:
-            "Extract the current product price as a plain number in Ghana Cedis (GHS) (no currency symbol), whether the product is in stock as a boolean, and the canonical product URL. If the page shows a discounted/sale price, use that. Return null fields if not found.",
+            "Extract ONLY the price of the MAIN product featured on this page (the product matching the page URL/title). Do NOT use prices from 'related products', 'you may also like', 'recommended', 'recently viewed', cross-sell sections, accessories, or any product card other than the main product. Return the price as a plain number in Ghana Cedis (GHS) with no currency symbol or thousands separators. If a discounted/sale price is shown for the main product, use that. Also return whether the main product is in stock as a boolean. Return null if you cannot confidently identify the main product price.",
           schema: {
             type: "object",
             properties: {
               price_ghs: { type: ["number", "null"] },
               in_stock: { type: ["boolean", "null"] },
-              canonical_url: { type: ["string", "null"] },
             },
           },
         },
