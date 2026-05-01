@@ -9,8 +9,8 @@ const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
     supabase
       .from("deal_scores")
       .select("product_id, current_best_price, avg_30d, discount_pct, label, products!inner(slug, name, brand, category, image_url)")
-      .eq("label", "great_deal")
       .order("discount_pct", { ascending: false })
+      .order("updated_at", { ascending: false })
       .limit(8),
     Promise.all([
       supabase.from("products").select("*", { count: "exact", head: true }),
