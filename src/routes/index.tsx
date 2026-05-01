@@ -177,13 +177,17 @@ function HomePage() {
                   <div className="mt-auto flex items-end justify-between pt-2">
                     <div>
                       <div className="tabular text-base font-semibold">{formatGHS(d.current_best_price)}</div>
-                      <div className="tabular text-xs text-muted-foreground line-through">
-                        {formatGHS(d.avg_30d)}
-                      </div>
+                      {Number(d.discount_pct) > 0 && (
+                        <div className="tabular text-xs text-muted-foreground line-through">
+                          {formatGHS(d.avg_30d)}
+                        </div>
+                      )}
                     </div>
-                    <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
-                      −{formatPercent(d.discount_pct)}
-                    </span>
+                    {Number(d.discount_pct) > 0 && (
+                      <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
+                        −{formatPercent(d.discount_pct)}
+                      </span>
+                    )}
                   </div>
                 </div>
               </Link>
