@@ -9,8 +9,8 @@ const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
     supabase
       .from("deal_scores")
       .select("product_id, current_best_price, avg_30d, discount_pct, label, products!inner(slug, name, brand, category, image_url)")
-      .eq("label", "great_deal")
       .order("discount_pct", { ascending: false })
+      .order("updated_at", { ascending: false })
       .limit(8),
     Promise.all([
       supabase.from("products").select("*", { count: "exact", head: true }),
@@ -177,13 +177,17 @@ function HomePage() {
                   <div className="mt-auto flex items-end justify-between pt-2">
                     <div>
                       <div className="tabular text-base font-semibold">{formatGHS(d.current_best_price)}</div>
-                      <div className="tabular text-xs text-muted-foreground line-through">
-                        {formatGHS(d.avg_30d)}
-                      </div>
+                      {Number(d.discount_pct) > 0 && (
+                        <div className="tabular text-xs text-muted-foreground line-through">
+                          {formatGHS(d.avg_30d)}
+                        </div>
+                      )}
                     </div>
-                    <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
-                      −{formatPercent(d.discount_pct)}
-                    </span>
+                    {Number(d.discount_pct) > 0 && (
+                      <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
+                        −{formatPercent(d.discount_pct)}
+                      </span>
+                    )}
                   </div>
                 </div>
               </Link>
