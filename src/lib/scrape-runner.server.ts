@@ -80,21 +80,36 @@ async function runOne(target: Target): Promise<"applied" | "needs_review" | "fai
   const verdict = result ? classify(result, oldPrice) : { status: "failed" as const, apply: false, reason: errorMsg ?? "unknown" };
   let appliedFlag = false;
 
-  if (result && verdict.apply && current) {
+  if (result && verdict.apply) {
     const newUrl = result.canonical_url && result.canonical_url.startsWith("http") ? result.canonical_url : target.product_url;
     const newStock = result.in_stock ?? oldStock ?? true;
-    const { error: upErr } = await supabaseAdmin
-      .from("prices")
-      .update({
-        price_ghs: result.price ?? oldPrice ?? 0,
-        in_stock: newStock,
-        product_url: newUrl,
-      })
-      .eq("id", current.id);
-    if (upErr) {
-      errorMsg = (errorMsg ? errorMsg + "; " : "") + `apply_failed: ${upErr.message}`;
+    const newPrice = result.price ?? oldPrice ?? 0;
+    if (current) {
+      const { error: upErr } = await supabaseAdmin
+        .from("prices")
+        .update({ price_ghs: newPrice, in_stock: newStock, product_url: newUrl })
+        .eq("id", current.id);
+      if (upErr) {
+        errorMsg = (errorMsg ? errorMsg + "; " : "") + `apply_failed: ${upErr.message}`;
+      } else {
+        appliedFlag = true;
+      }
     } else {
-      appliedFlag = true;
+      // No existing price row — create one so the product becomes searchable.
+      const { error: insErr } = await supabaseAdmin
+        .from("prices")
+        .insert({
+          product_id: target.product_id,
+          vendor_id: target.vendor_id,
+          price_ghs: newPrice,
+          in_stock: newStock,
+          product_url: newUrl,
+        });
+      if (insErr) {
+        errorMsg = (errorMsg ? errorMsg + "; " : "") + `insert_failed: ${insErr.message}`;
+      } else {
+        appliedFlag = true;
+      }
     }
   }
 
