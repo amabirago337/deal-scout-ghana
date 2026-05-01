@@ -81,7 +81,17 @@ async function runOne(target: Target): Promise<"applied" | "needs_review" | "fai
   let appliedFlag = false;
 
   if (result && verdict.apply) {
-    const newUrl = result.canonical_url && result.canonical_url.startsWith("http") ? result.canonical_url : target.product_url;
+    // Only accept canonical_url if it points to the same path on the same host as the target.
+    // Otherwise the scraper may have been misled by a related-products section and we'd
+    // permanently corrupt the price row's product_url. Always prefer the target URL.
+    let newUrl = target.product_url;
+    if (result.canonical_url && result.canonical_url.startsWith("http")) {
+      try {
+        const a = new URL(result.canonical_url);
+        const b = new URL(target.product_url);
+        if (a.host === b.host && a.pathname === b.pathname) newUrl = result.canonical_url;
+      } catch { /* ignore */ }
+    }
     const newStock = result.in_stock ?? oldStock ?? true;
     const newPrice = result.price ?? oldPrice ?? 0;
     if (current) {
