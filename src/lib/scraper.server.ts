@@ -63,10 +63,10 @@ async function scrapeWithFirecrawl(input: ScrapeInput): Promise<ScrapeResult> {
   }
   const body = (await res.json()) as {
     data?: {
-      json?: { price_ghs?: number | null; in_stock?: boolean | null; canonical_url?: string | null };
+      json?: { price_ghs?: number | null; in_stock?: boolean | null };
       markdown?: string;
     };
-    json?: { price_ghs?: number | null; in_stock?: boolean | null; canonical_url?: string | null };
+    json?: { price_ghs?: number | null; in_stock?: boolean | null };
     markdown?: string;
   };
   const j = body.data?.json ?? body.json ?? {};
@@ -74,9 +74,9 @@ async function scrapeWithFirecrawl(input: ScrapeInput): Promise<ScrapeResult> {
   return {
     price: typeof j.price_ghs === "number" ? j.price_ghs : null,
     in_stock: typeof j.in_stock === "boolean" ? j.in_stock : null,
-    canonical_url: j.canonical_url ?? null,
+    canonical_url: null,
     engine_used: "firecrawl",
-    raw_excerpt: md.slice(0, 500),
+    raw_excerpt: md.slice(0, 1500),
   };
 }
 
