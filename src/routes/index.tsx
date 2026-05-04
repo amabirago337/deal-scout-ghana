@@ -43,6 +43,13 @@ const loadHomeData = async () => {
     },
     categoryCounts: counts,
   };
+};
+
+const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
+  const data = await cached(CACHE_KEYS.homeData, HOME_CACHE_TTL, loadHomeData);
+  // Hint browsers/CDN to also cache briefly
+  setResponseHeader("Cache-Control", `public, max-age=30, s-maxage=${HOME_CACHE_TTL}, stale-while-revalidate=120`);
+  return data;
 });
 
 export const Route = createFileRoute("/")({
