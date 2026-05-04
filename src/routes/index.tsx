@@ -1,10 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight } from "lucide-react";
+import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight, Bell } from "lucide-react";
+import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
+import { AlertModal } from "@/components/alert-modal";
 
-const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
+const HOME_CACHE_TTL = 60; // seconds
+
+const loadHomeData = async () => {
   const [trending, stats, categoryCounts] = await Promise.all([
     supabase
       .from("deal_scores")
