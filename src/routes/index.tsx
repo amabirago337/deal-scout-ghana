@@ -235,6 +235,16 @@ function HomePage() {
       </section>
 
       <div className="h-16" />
+
+      {alertFor && (
+        <AlertModal
+          open={!!alertFor}
+          onClose={() => setAlertFor(null)}
+          productId={alertFor.id}
+          productName={alertFor.name}
+          currentPrice={alertFor.price}
+        />
+      )}
     </div>
   );
 }
