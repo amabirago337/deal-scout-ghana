@@ -1,10 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight } from "lucide-react";
+import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight, Bell } from "lucide-react";
+import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
+import { AlertModal } from "@/components/alert-modal";
 
-const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
+const HOME_CACHE_TTL = 60; // seconds
+
+const loadHomeData = async () => {
   const [trending, stats, categoryCounts] = await Promise.all([
     supabase
       .from("deal_scores")
@@ -37,6 +43,13 @@ const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
     },
     categoryCounts: counts,
   };
+};
+
+const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
+  const data = await cached(CACHE_KEYS.homeData, HOME_CACHE_TTL, loadHomeData);
+  // Hint browsers/CDN to also cache briefly
+  setResponseHeader("Cache-Control", `public, max-age=30, s-maxage=${HOME_CACHE_TTL}, stale-while-revalidate=120`);
+  return data;
 });
 
 export const Route = createFileRoute("/")({
@@ -60,6 +73,7 @@ const CATEGORIES = [
 
 function HomePage() {
   const { trending, stats, categoryCounts } = Route.useLoaderData();
+  const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
 
   return (
     <div>
@@ -155,42 +169,60 @@ function HomePage() {
           {trending.map((d: typeof trending[number]) => {
             const product = d.products as unknown as { slug: string; name: string; brand: string; image_url: string | null };
             return (
-              <Link
-                key={d.product_id}
-                to="/product/$slug"
-                params={{ slug: product.slug }}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-primary/40 hover:shadow-[var(--shadow-glow)]"
-              >
-                <div className="aspect-square overflow-hidden bg-surface-elevated">
-                  {product.image_url && (
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                    />
-                  )}
-                </div>
-                <div className="flex flex-1 flex-col gap-1.5 p-3">
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">{product.brand}</div>
-                  <div className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</div>
-                  <div className="mt-auto flex items-end justify-between pt-2">
-                    <div>
-                      <div className="tabular text-base font-semibold">{formatGHS(d.current_best_price)}</div>
-                      {Number(d.discount_pct) > 0 && (
-                        <div className="tabular text-xs text-muted-foreground line-through">
-                          {formatGHS(d.avg_30d)}
-                        </div>
-                      )}
-                    </div>
-                    {Number(d.discount_pct) > 0 && (
-                      <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
-                        −{formatPercent(d.discount_pct)}
-                      </span>
+              <div key={d.product_id} className="group relative">
+                <Link
+                  to="/product/$slug"
+                  params={{ slug: product.slug }}
+                  className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-primary/40 hover:shadow-[var(--shadow-glow)]"
+                >
+                  <div className="aspect-square overflow-hidden bg-surface-elevated">
+                    {product.image_url && (
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                      />
                     )}
                   </div>
-                </div>
-              </Link>
+                  <div className="flex flex-1 flex-col gap-1.5 p-3">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground">{product.brand}</div>
+                    <div className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</div>
+                    <div className="mt-auto flex items-end justify-between pt-2">
+                      <div>
+                        <div className="tabular text-base font-semibold">{formatGHS(d.current_best_price)}</div>
+                        {Number(d.discount_pct) > 0 && (
+                          <div className="tabular text-xs text-muted-foreground line-through">
+                            {formatGHS(d.avg_30d)}
+                          </div>
+                        )}
+                      </div>
+                      {Number(d.discount_pct) > 0 && (
+                        <span className="tabular rounded-md bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">
+                          −{formatPercent(d.discount_pct)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setAlertFor({
+                      id: d.product_id,
+                      name: product.name,
+                      price: Number(d.current_best_price),
+                    });
+                  }}
+                  className="absolute right-2 top-2 rounded-full border border-border bg-background/80 p-2 text-muted-foreground opacity-0 backdrop-blur transition-all hover:bg-primary hover:text-primary-foreground focus:opacity-100 group-hover:opacity-100"
+                  aria-label={`Set price alert for ${product.name}`}
+                  title="Set price drop alert"
+                >
+                  <Bell className="h-4 w-4" />
+                </button>
+              </div>
             );
           })}
         </div>
@@ -203,6 +235,16 @@ function HomePage() {
       </section>
 
       <div className="h-16" />
+
+      {alertFor && (
+        <AlertModal
+          open={!!alertFor}
+          onClose={() => setAlertFor(null)}
+          productId={alertFor.id}
+          productName={alertFor.name}
+          currentPrice={alertFor.price}
+        />
+      )}
     </div>
   );
 }
