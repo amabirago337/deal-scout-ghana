@@ -8,6 +8,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cacheDelete, CACHE_KEYS } from "@/lib/edge-cache.server";
 
 function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);
@@ -44,6 +45,9 @@ export const Route = createFileRoute("/api/public/recompute-deals")({
           console.error("recompute_deal_scores failed:", error);
           return jsonResponse({ error: error.message }, 500);
         }
+
+        // Invalidate cached homepage payload so fresh deals show up immediately
+        await cacheDelete(CACHE_KEYS.homeData).catch(() => {});
 
         return jsonResponse({
           success: true,
