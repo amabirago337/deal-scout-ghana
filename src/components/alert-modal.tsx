@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatGHS } from "@/lib/format";
-import { toast } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 
 type Props = {
