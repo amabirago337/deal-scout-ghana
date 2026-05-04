@@ -11,14 +11,10 @@ const memStore = new Map<string, MemEntry>();
 const CACHE_ORIGIN = "https://edge-cache.local";
 
 function getCfCache(): Cache | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const c = (globalThis as any).caches;
-    if (c && typeof c.default !== "undefined") return c.default as Cache;
-    return null;
-  } catch {
-    return null;
-  }
+  // Cloudflare's Cache API is not available in dynamically-loaded workers
+  // (the Lovable preview/runtime). We fall back to in-memory only.
+  // Re-enable later by detecting a stable runtime flag.
+  return null;
 }
 
 function makeUrl(key: string): string {
