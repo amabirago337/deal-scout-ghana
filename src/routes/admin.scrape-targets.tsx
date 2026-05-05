@@ -70,6 +70,20 @@ function ScrapeTargetsAdmin() {
     void adminFetch<Lookup>("/api/admin/resources?resource=lookups").then(setLookup).catch(() => null);
   }, [load]);
 
+  // Deep-link prefill from /admin/prices "Configure scraper"
+  useEffect(() => {
+    if (loading) return;
+    if (!search.product_id || !search.vendor_id) return;
+    const existing = rows.find((t) => t.product_id === search.product_id && t.vendor_id === search.vendor_id);
+    if (existing) {
+      openEdit(existing);
+    } else {
+      setForm({ ...blank, product_id: search.product_id, vendor_id: search.vendor_id, product_url: search.url ?? "" });
+      setOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, search.product_id, search.vendor_id, search.url]);
+
   function openNew() { setForm(blank); setOpen(true); }
   function openEdit(t: Target) {
     setForm({
