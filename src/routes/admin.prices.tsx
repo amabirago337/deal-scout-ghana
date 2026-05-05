@@ -176,7 +176,14 @@ function PricesAdmin() {
                 const stale = new Date(p.last_updated).getTime() < Date.now() - 7 * 24 * 60 * 60 * 1000;
                 return (
                   <TableRow key={p.id}>
-                    <TableCell className="font-medium">{p.products?.name ?? productMap.get(p.product_id)?.name ?? "—"}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-1.5">
+                        <span>{p.products?.name ?? productMap.get(p.product_id)?.name ?? "—"}</span>
+                        {scrapeKeys.has(`${p.product_id}:${p.vendor_id}`)
+                          ? <Badge variant="outline" className="text-primary"><Bot className="mr-1 h-3 w-3" />Auto</Badge>
+                          : <Badge variant="outline" className="text-muted-foreground">Manual</Badge>}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{p.vendors?.name ?? vendorMap.get(p.vendor_id)?.name ?? "—"}</TableCell>
                     <TableCell className="text-right tabular-nums font-semibold">{formatGHS(p.price_ghs)}</TableCell>
                     <TableCell>{p.in_stock ? <Badge variant="outline" className="text-success">In stock</Badge> : <Badge variant="outline" className="text-destructive"><PackageX className="mr-1 h-3 w-3" />OOS</Badge>}</TableCell>
@@ -185,6 +192,14 @@ function PricesAdmin() {
                     </TableCell>
                     <TableCell className="max-w-[180px] truncate text-xs"><a href={p.product_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{p.product_url}</a></TableCell>
                     <TableCell className="text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title="Configure scraper"
+                        onClick={() => navigate({ to: "/admin/scrape-targets", search: { product_id: p.product_id, vendor_id: p.vendor_id, url: p.product_url } as never })}
+                      >
+                        <Settings className="h-4 w-4" />
+                      </Button>
                       <Button size="icon" variant="ghost" onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>
                       <Button size="icon" variant="ghost" className="text-destructive" onClick={() => remove(p.id)}><Trash2 className="h-4 w-4" /></Button>
                     </TableCell>
