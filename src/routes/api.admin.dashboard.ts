@@ -100,6 +100,14 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           topVendors,
           dailyClicks,
           recentAlerts: recentAlerts ?? [],
+          scrape: {
+            lastRunAt: lastRun?.started_at ?? null,
+            lastStatus: lastRun?.status ?? null,
+            runs24h: runs24Res.count ?? 0,
+            applied24h: applied24Res.count ?? 0,
+            needsReview24h: review24Res.count ?? 0,
+            failed24h: failed24Res.count ?? 0,
+          },
         });
         return withCsrfToken(request, res, auth.ctx);
       },
