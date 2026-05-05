@@ -193,6 +193,30 @@ function DashboardPage() {
         </Card>
       </div>
 
+      {/* Scrape activity widget */}
+      {data.scrape ? (
+        <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Bot className="mt-0.5 h-5 w-5 text-primary" />
+            <div>
+              <div className="text-sm font-semibold">Auto-scrape</div>
+              <div className="text-xs text-muted-foreground">
+                {data.scrape.lastRunAt
+                  ? `Last run ${timeAgo(data.scrape.lastRunAt)} · ${data.scrape.lastStatus ?? "—"}`
+                  : "No runs yet"}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 text-xs">
+            <Stat label="24h" value={data.scrape.runs24h} />
+            <Stat label="Applied" value={data.scrape.applied24h} />
+            <Stat label="Needs review" value={data.scrape.needsReview24h} tone={data.scrape.needsReview24h > 0 ? "warn" : undefined} />
+            <Stat label="Failed" value={data.scrape.failed24h} tone={data.scrape.failed24h > 0 ? "warn" : undefined} />
+            <a href="/admin/scrape-activity" className="text-primary hover:underline">Open activity →</a>
+          </div>
+        </Card>
+      ) : null}
+
       {/* Top vendors + recent alerts */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
