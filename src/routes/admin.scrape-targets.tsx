@@ -14,7 +14,15 @@ import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatGHS } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/scrape-targets")({ component: ScrapeTargetsAdmin });
+type SearchParams = { product_id?: string; vendor_id?: string; url?: string };
+export const Route = createFileRoute("/admin/scrape-targets")({
+  component: ScrapeTargetsAdmin,
+  validateSearch: (s: Record<string, unknown>): SearchParams => ({
+    product_id: typeof s.product_id === "string" ? s.product_id : undefined,
+    vendor_id: typeof s.vendor_id === "string" ? s.vendor_id : undefined,
+    url: typeof s.url === "string" ? s.url : undefined,
+  }),
+});
 
 type Target = {
   id: string; product_id: string; vendor_id: string;
