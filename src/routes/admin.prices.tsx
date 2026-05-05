@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { Plus, Search, Trash2, Pencil, Loader2, Tag, Upload, AlertTriangle, PackageX, CheckCircle2, XCircle } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, Loader2, Tag, Upload, AlertTriangle, PackageX, CheckCircle2, XCircle, Bot, Settings } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
