@@ -305,3 +305,22 @@ function Kpi({
   // Use plain anchor to avoid TanStack typed-route strictness for cross-section links.
   return href ? <a href={href} className="block">{inner}</a> : inner;
 }
+
+function Stat({ label, value, tone }: { label: string; value: number; tone?: "warn" }) {
+  return (
+    <div className="flex flex-col items-end">
+      <span className={cn("font-semibold tabular-nums", tone === "warn" && "text-warning")}>{value.toLocaleString()}</span>
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const m = Math.round(ms / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
