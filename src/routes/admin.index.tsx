@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import {
-  BarChart3, Package, Store, Tag, Users, MousePointerClick, Bell, AlertTriangle, PackageX, Sparkles, Server, UserPlus, Shield,
+  BarChart3, Package, Store, Tag, Users, MousePointerClick, Bell, AlertTriangle, PackageX, Sparkles, Server, UserPlus, Shield, Bot,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
