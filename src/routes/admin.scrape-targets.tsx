@@ -46,6 +46,7 @@ function statusBadge(s: string | null) {
 }
 
 function ScrapeTargetsAdmin() {
+  const search = Route.useSearch();
   const [rows, setRows] = useState<Target[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
