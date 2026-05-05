@@ -26,6 +26,10 @@ type Dashboard = {
     id: string; target_price_ghs: number; created_at: string; product_id: string;
     products: { name: string; slug: string } | null;
   }>;
+  scrape?: {
+    lastRunAt: string | null; lastStatus: string | null;
+    runs24h: number; applied24h: number; needsReview24h: number; failed24h: number;
+  };
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
