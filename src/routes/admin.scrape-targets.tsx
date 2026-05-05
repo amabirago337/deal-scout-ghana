@@ -14,7 +14,15 @@ import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatGHS } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/scrape-targets")({ component: ScrapeTargetsAdmin });
+type SearchParams = { product_id?: string; vendor_id?: string; url?: string };
+export const Route = createFileRoute("/admin/scrape-targets")({
+  component: ScrapeTargetsAdmin,
+  validateSearch: (s: Record<string, unknown>): SearchParams => ({
+    product_id: typeof s.product_id === "string" ? s.product_id : undefined,
+    vendor_id: typeof s.vendor_id === "string" ? s.vendor_id : undefined,
+    url: typeof s.url === "string" ? s.url : undefined,
+  }),
+});
 
 type Target = {
   id: string; product_id: string; vendor_id: string;
@@ -38,6 +46,7 @@ function statusBadge(s: string | null) {
 }
 
 function ScrapeTargetsAdmin() {
+  const search = Route.useSearch();
   const [rows, setRows] = useState<Target[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -60,6 +69,20 @@ function ScrapeTargetsAdmin() {
     void load();
     void adminFetch<Lookup>("/api/admin/resources?resource=lookups").then(setLookup).catch(() => null);
   }, [load]);
+
+  // Deep-link prefill from /admin/prices "Configure scraper"
+  useEffect(() => {
+    if (loading) return;
+    if (!search.product_id || !search.vendor_id) return;
+    const existing = rows.find((t) => t.product_id === search.product_id && t.vendor_id === search.vendor_id);
+    if (existing) {
+      openEdit(existing);
+    } else {
+      setForm({ ...blank, product_id: search.product_id, vendor_id: search.vendor_id, product_url: search.url ?? "" });
+      setOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, search.product_id, search.vendor_id, search.url]);
 
   function openNew() { setForm(blank); setOpen(true); }
   function openEdit(t: Target) {

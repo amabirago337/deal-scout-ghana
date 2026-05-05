@@ -74,6 +74,16 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           .from("prices").select("id", { count: "exact", head: true })
           .eq("in_stock", false);
 
+        const since24 = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const [lastRunRes, runs24Res, applied24Res, review24Res, failed24Res] = await Promise.all([
+          sb.from("scrape_runs").select("started_at, status, applied").order("started_at", { ascending: false }).limit(1),
+          sb.from("scrape_runs").select("id", { count: "exact", head: true }).gte("started_at", since24),
+          sb.from("scrape_runs").select("id", { count: "exact", head: true }).gte("started_at", since24).eq("applied", true),
+          sb.from("scrape_runs").select("id", { count: "exact", head: true }).gte("started_at", since24).eq("status", "needs_review"),
+          sb.from("scrape_runs").select("id", { count: "exact", head: true }).gte("started_at", since24).eq("status", "failed"),
+        ]);
+        const lastRun = (lastRunRes.data ?? [])[0] ?? null;
+
         const res = jsonResponse({
           counts: {
             products: productsRes.count ?? 0,
@@ -90,6 +100,14 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           topVendors,
           dailyClicks,
           recentAlerts: recentAlerts ?? [],
+          scrape: {
+            lastRunAt: lastRun?.started_at ?? null,
+            lastStatus: lastRun?.status ?? null,
+            runs24h: runs24Res.count ?? 0,
+            applied24h: applied24Res.count ?? 0,
+            needsReview24h: review24Res.count ?? 0,
+            failed24h: failed24Res.count ?? 0,
+          },
         });
         return withCsrfToken(request, res, auth.ctx);
       },
