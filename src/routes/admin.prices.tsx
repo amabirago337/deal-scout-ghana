@@ -67,6 +67,9 @@ function PricesAdmin() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     void adminFetch<Lookup>("/api/admin/resources?resource=lookups").then(setLookup).catch(() => {});
+    void adminFetch<{ rows: Array<{ product_id: string; vendor_id: string }> }>("/api/admin/resources?resource=scrape_targets&limit=500")
+      .then((r) => setScrapeKeys(new Set(r.rows.map((t) => `${t.product_id}:${t.vendor_id}`))))
+      .catch(() => {});
   }, []);
 
   const productMap = useMemo(() => new Map(lookup.products.map((p) => [p.id, p])), [lookup.products]);
