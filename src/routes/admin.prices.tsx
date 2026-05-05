@@ -34,6 +34,7 @@ type FormState = {
 const blank: FormState = { product_id: "", vendor_id: "", price_ghs: "", product_url: "", in_stock: true };
 
 function PricesAdmin() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Price[]>([]);
   const [total, setTotal] = useState(0);
   const [filter, setFilter] = useState<Filters>("all");
@@ -45,6 +46,7 @@ function PricesAdmin() {
   const [form, setForm] = useState<FormState>(blank);
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ products: [], vendors: [] });
+  const [scrapeKeys, setScrapeKeys] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
