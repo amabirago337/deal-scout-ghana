@@ -420,18 +420,7 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <div className="flex flex-col gap-1">
-                        <TimeAgo iso={offer.last_updated} />
-                        {stale ? (
-                          <span
-                            className="inline-flex w-fit items-center gap-1 rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-warning"
-                            title={`Price hasn't updated in over ${STALE_PRICE_DAYS} days`}
-                          >
-                            <AlertTriangle className="h-3 w-3" />
-                            Stale
-                          </span>
-                        ) : null}
-                      </div>
+                      <TimeAgo iso={offer.last_updated} />
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
