@@ -877,11 +877,6 @@ function buildAffiliateUrl(offer: VendorOffer): string {
   }
 }
 
-// Prices not refreshed in the last STALE_PRICE_DAYS days are considered stale.
-function isStalePrice(iso: string): boolean {
-  const ageMs = Date.now() - new Date(iso).getTime();
-  return ageMs > STALE_PRICE_DAYS * 24 * 60 * 60 * 1000;
-}
 
 // Track an outbound click. Uses sendBeacon when available so the request
 // survives the navigation triggered by the link click; falls back to a
