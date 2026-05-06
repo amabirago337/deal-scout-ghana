@@ -363,7 +363,6 @@ function ProductPage() {
             <TableBody>
               {product.offers.map((offer: VendorOffer) => {
                 const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
-                const stale = isStalePrice(offer.last_updated);
                 return (
                   <TableRow
                     key={offer.vendor_id}
