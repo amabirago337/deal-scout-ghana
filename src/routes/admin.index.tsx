@@ -212,6 +212,9 @@ function DashboardPage() {
             <Stat label="Applied" value={data.scrape.applied24h} />
             <Stat label="Needs review" value={data.scrape.needsReview24h} tone={data.scrape.needsReview24h > 0 ? "warn" : undefined} />
             <Stat label="Failed" value={data.scrape.failed24h} tone={data.scrape.failed24h > 0 ? "warn" : undefined} />
+            {data.scrape.needsReview24h > 0 ? (
+              <a href="/admin/scrape-activity?status=needs_review" className="text-warning hover:underline">Review {data.scrape.needsReview24h} →</a>
+            ) : null}
             <a href="/admin/scrape-activity" className="text-primary hover:underline">Open activity →</a>
           </div>
         </Card>
