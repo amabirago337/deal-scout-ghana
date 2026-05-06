@@ -113,6 +113,7 @@ function ScrapeTargetsAdmin() {
         body: JSON.stringify({ resource: "scrape_targets", action: form.id ? "update" : "create", payload }),
       });
       toast.success("Saved"); setOpen(false); await load();
+      try { localStorage.setItem("scrape_targets_changed", String(Date.now())); } catch { /* ignore */ }
     } catch (e) { toast.error((e as Error).message); }
     setBusy(false);
   }
