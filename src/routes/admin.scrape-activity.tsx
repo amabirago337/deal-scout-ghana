@@ -10,7 +10,15 @@ import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatGHS } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/scrape-activity")({ component: ScrapeActivity });
+type SearchParams = { status?: "all" | "success" | "failed" | "needs_review" | "skipped" };
+export const Route = createFileRoute("/admin/scrape-activity")({
+  component: ScrapeActivity,
+  validateSearch: (s: Record<string, unknown>): SearchParams => {
+    const v = s.status;
+    if (v === "success" || v === "failed" || v === "needs_review" || v === "skipped" || v === "all") return { status: v };
+    return {};
+  },
+});
 
 type Run = {
   id: string; target_id: string; product_id: string; vendor_id: string;
