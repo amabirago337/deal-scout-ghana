@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,8 +27,6 @@ type VendorOffer = {
   last_updated: string;
 };
 
-// Prices older than this are flagged as "stale" in the comparison table.
-const STALE_PRICE_DAYS = 7;
 
 type DealInfo = {
   label: "great_deal" | "fair" | "overpriced";
@@ -363,7 +361,6 @@ function ProductPage() {
             <TableBody>
               {product.offers.map((offer: VendorOffer) => {
                 const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
-                const stale = isStalePrice(offer.last_updated);
                 return (
                   <TableRow
                     key={offer.vendor_id}
@@ -421,18 +418,7 @@ function ProductPage() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <div className="flex flex-col gap-1">
-                        <TimeAgo iso={offer.last_updated} />
-                        {stale ? (
-                          <span
-                            className="inline-flex w-fit items-center gap-1 rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-warning"
-                            title={`Price hasn't updated in over ${STALE_PRICE_DAYS} days`}
-                          >
-                            <AlertTriangle className="h-3 w-3" />
-                            Stale
-                          </span>
-                        ) : null}
-                      </div>
+                      <TimeAgo iso={offer.last_updated} />
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -889,11 +875,6 @@ function buildAffiliateUrl(offer: VendorOffer): string {
   }
 }
 
-// Prices not refreshed in the last STALE_PRICE_DAYS days are considered stale.
-function isStalePrice(iso: string): boolean {
-  const ageMs = Date.now() - new Date(iso).getTime();
-  return ageMs > STALE_PRICE_DAYS * 24 * 60 * 60 * 1000;
-}
 
 // Track an outbound click. Uses sendBeacon when available so the request
 // survives the navigation triggered by the link click; falls back to a

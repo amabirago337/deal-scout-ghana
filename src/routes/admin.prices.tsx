@@ -64,13 +64,36 @@ function PricesAdmin() {
     finally { setLoading(false); }
   }, [filter, productFilter, vendorFilter]);
 
+  const loadScrapeKeys = useCallback(async () => {
+    try {
+      const r = await adminFetch<{ rows: Array<{ product_id: string; vendor_id: string }> }>(
+        "/api/admin/resources?resource=scrape_targets&limit=500"
+      );
+      setScrapeKeys(new Set(r.rows.map((t) => `${t.product_id}:${t.vendor_id}`)));
+    } catch { /* ignore */ }
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     void adminFetch<Lookup>("/api/admin/resources?resource=lookups").then(setLookup).catch(() => {});
-    void adminFetch<{ rows: Array<{ product_id: string; vendor_id: string }> }>("/api/admin/resources?resource=scrape_targets&limit=500")
-      .then((r) => setScrapeKeys(new Set(r.rows.map((t) => `${t.product_id}:${t.vendor_id}`))))
-      .catch(() => {});
-  }, []);
+    void loadScrapeKeys();
+  }, [loadScrapeKeys]);
+
+  // Refresh scrape-target badges when the tab regains focus (e.g. after editing
+  // scrape targets in another tab / after returning from the targets page).
+  useEffect(() => {
+    const onFocus = () => { void loadScrapeKeys(); void load(); };
+    const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
+    const onStorage = (e: StorageEvent) => { if (e.key === "scrape_targets_changed") void loadScrapeKeys(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [loadScrapeKeys, load]);
 
   const productMap = useMemo(() => new Map(lookup.products.map((p) => [p.id, p])), [lookup.products]);
   const vendorMap = useMemo(() => new Map(lookup.vendors.map((v) => [v.id, v])), [lookup.vendors]);

@@ -10,7 +10,15 @@ import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
 import { formatGHS } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/scrape-activity")({ component: ScrapeActivity });
+type SearchParams = { status?: "all" | "success" | "failed" | "needs_review" | "skipped" };
+export const Route = createFileRoute("/admin/scrape-activity")({
+  component: ScrapeActivity,
+  validateSearch: (s: Record<string, unknown>): SearchParams => {
+    const v = s.status;
+    if (v === "success" || v === "failed" || v === "needs_review" || v === "skipped" || v === "all") return { status: v };
+    return {};
+  },
+});
 
 type Run = {
   id: string; target_id: string; product_id: string; vendor_id: string;
@@ -33,10 +41,15 @@ function statusBadge(s: Run["status"]) {
 }
 
 function ScrapeActivity() {
+  const search = Route.useSearch();
   const [rows, setRows] = useState<Run[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "success" | "failed" | "needs_review" | "skipped">("all");
+  const [filter, setFilter] = useState<"all" | "success" | "failed" | "needs_review" | "skipped">(search.status ?? "all");
   const [reviewing, setReviewing] = useState<string | null>(null);
+
+  // Sync filter when the URL search param changes (e.g. deep-link from dashboard).
+  useEffect(() => { if (search.status) setFilter(search.status); }, [search.status]);
+
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -36,6 +36,7 @@ import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
 import { Route as ApiAdminResourcesRouteImport } from './routes/api.admin.resources'
 import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
+import { Route as ApiProductsSlugHistoryRouteImport } from './routes/api.products.$slug.history'
 import { Route as ApiAdminScrapeScheduleRouteImport } from './routes/api.admin.scrape.schedule'
 import { Route as ApiAdminScrapeRunRouteImport } from './routes/api.admin.scrape.run'
 import { Route as ApiAdminScrapeReviewRouteImport } from './routes/api.admin.scrape.review'
@@ -175,6 +176,11 @@ const ApiAdminDashboardRoute = ApiAdminDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => ApiAdminRoute,
 } as any)
+const ApiProductsSlugHistoryRoute = ApiProductsSlugHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => ApiProductsSlugRoute,
+} as any)
 const ApiAdminScrapeScheduleRoute = ApiAdminScrapeScheduleRouteImport.update({
   id: '/scrape/schedule',
   path: '/scrape/schedule',
@@ -216,12 +222,13 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/api/admin/dashboard': typeof ApiAdminDashboardRoute
   '/api/admin/resources': typeof ApiAdminResourcesRoute
-  '/api/products/$slug': typeof ApiProductsSlugRoute
+  '/api/products/$slug': typeof ApiProductsSlugRouteWithChildren
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
   '/api/public/scrape-cron': typeof ApiPublicScrapeCronRoute
   '/api/admin/scrape/review': typeof ApiAdminScrapeReviewRoute
   '/api/admin/scrape/run': typeof ApiAdminScrapeRunRoute
   '/api/admin/scrape/schedule': typeof ApiAdminScrapeScheduleRoute
+  '/api/products/$slug/history': typeof ApiProductsSlugHistoryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -247,12 +254,13 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/api/admin/dashboard': typeof ApiAdminDashboardRoute
   '/api/admin/resources': typeof ApiAdminResourcesRoute
-  '/api/products/$slug': typeof ApiProductsSlugRoute
+  '/api/products/$slug': typeof ApiProductsSlugRouteWithChildren
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
   '/api/public/scrape-cron': typeof ApiPublicScrapeCronRoute
   '/api/admin/scrape/review': typeof ApiAdminScrapeReviewRoute
   '/api/admin/scrape/run': typeof ApiAdminScrapeRunRoute
   '/api/admin/scrape/schedule': typeof ApiAdminScrapeScheduleRoute
+  '/api/products/$slug/history': typeof ApiProductsSlugHistoryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -280,12 +288,13 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/api/admin/dashboard': typeof ApiAdminDashboardRoute
   '/api/admin/resources': typeof ApiAdminResourcesRoute
-  '/api/products/$slug': typeof ApiProductsSlugRoute
+  '/api/products/$slug': typeof ApiProductsSlugRouteWithChildren
   '/api/public/recompute-deals': typeof ApiPublicRecomputeDealsRoute
   '/api/public/scrape-cron': typeof ApiPublicScrapeCronRoute
   '/api/admin/scrape/review': typeof ApiAdminScrapeReviewRoute
   '/api/admin/scrape/run': typeof ApiAdminScrapeRunRoute
   '/api/admin/scrape/schedule': typeof ApiAdminScrapeScheduleRoute
+  '/api/products/$slug/history': typeof ApiProductsSlugHistoryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/api/admin/scrape/review'
     | '/api/admin/scrape/run'
     | '/api/admin/scrape/schedule'
+    | '/api/products/$slug/history'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -351,6 +361,7 @@ export interface FileRouteTypes {
     | '/api/admin/scrape/review'
     | '/api/admin/scrape/run'
     | '/api/admin/scrape/schedule'
+    | '/api/products/$slug/history'
   id:
     | '__root__'
     | '/'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/api/admin/scrape/review'
     | '/api/admin/scrape/run'
     | '/api/admin/scrape/schedule'
+    | '/api/products/$slug/history'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -397,7 +409,7 @@ export interface RootRouteChildren {
   ApiSearchRoute: typeof ApiSearchRoute
   CategorySlugRoute: typeof CategorySlugRoute
   ProductSlugRoute: typeof ProductSlugRoute
-  ApiProductsSlugRoute: typeof ApiProductsSlugRoute
+  ApiProductsSlugRoute: typeof ApiProductsSlugRouteWithChildren
   ApiPublicRecomputeDealsRoute: typeof ApiPublicRecomputeDealsRoute
   ApiPublicScrapeCronRoute: typeof ApiPublicScrapeCronRoute
 }
@@ -593,6 +605,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminDashboardRouteImport
       parentRoute: typeof ApiAdminRoute
     }
+    '/api/products/$slug/history': {
+      id: '/api/products/$slug/history'
+      path: '/history'
+      fullPath: '/api/products/$slug/history'
+      preLoaderRoute: typeof ApiProductsSlugHistoryRouteImport
+      parentRoute: typeof ApiProductsSlugRoute
+    }
     '/api/admin/scrape/schedule': {
       id: '/api/admin/scrape/schedule'
       path: '/scrape/schedule'
@@ -667,6 +686,18 @@ const ApiAdminRouteWithChildren = ApiAdminRoute._addFileChildren(
   ApiAdminRouteChildren,
 )
 
+interface ApiProductsSlugRouteChildren {
+  ApiProductsSlugHistoryRoute: typeof ApiProductsSlugHistoryRoute
+}
+
+const ApiProductsSlugRouteChildren: ApiProductsSlugRouteChildren = {
+  ApiProductsSlugHistoryRoute: ApiProductsSlugHistoryRoute,
+}
+
+const ApiProductsSlugRouteWithChildren = ApiProductsSlugRoute._addFileChildren(
+  ApiProductsSlugRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
@@ -679,7 +710,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSearchRoute: ApiSearchRoute,
   CategorySlugRoute: CategorySlugRoute,
   ProductSlugRoute: ProductSlugRoute,
-  ApiProductsSlugRoute: ApiProductsSlugRoute,
+  ApiProductsSlugRoute: ApiProductsSlugRouteWithChildren,
   ApiPublicRecomputeDealsRoute: ApiPublicRecomputeDealsRoute,
   ApiPublicScrapeCronRoute: ApiPublicScrapeCronRoute,
 }
