@@ -27,8 +27,6 @@ type VendorOffer = {
   last_updated: string;
 };
 
-// Prices older than this are flagged as "stale" in the comparison table.
-const STALE_PRICE_DAYS = 7;
 
 type DealInfo = {
   label: "great_deal" | "fair" | "overpriced";
