@@ -41,10 +41,15 @@ function statusBadge(s: Run["status"]) {
 }
 
 function ScrapeActivity() {
+  const search = Route.useSearch();
   const [rows, setRows] = useState<Run[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "success" | "failed" | "needs_review" | "skipped">("all");
+  const [filter, setFilter] = useState<"all" | "success" | "failed" | "needs_review" | "skipped">(search.status ?? "all");
   const [reviewing, setReviewing] = useState<string | null>(null);
+
+  // Sync filter when the URL search param changes (e.g. deep-link from dashboard).
+  useEffect(() => { if (search.status) setFilter(search.status); }, [search.status]);
+
 
   const load = useCallback(async () => {
     setLoading(true);
