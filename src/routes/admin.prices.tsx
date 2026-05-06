@@ -84,11 +84,14 @@ function PricesAdmin() {
   useEffect(() => {
     const onFocus = () => { void loadScrapeKeys(); void load(); };
     const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
+    const onStorage = (e: StorageEvent) => { if (e.key === "scrape_targets_changed") void loadScrapeKeys(); };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", onStorage);
     };
   }, [loadScrapeKeys, load]);
 
