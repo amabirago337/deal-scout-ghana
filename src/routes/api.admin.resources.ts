@@ -434,7 +434,7 @@ export const Route = createFileRoute("/api/admin/resources")({
         if (resource === "brands") {
           if (action === "create") {
             const p = payload as { name: string; slug?: string };
-            const slug = (p.slug && p.slug.trim()) || slugifyBrand(p.name);
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
             if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
             const { data, error } = await sb.from("brands").insert({ name: p.name.trim(), slug } as never).select().single();
             if (error) return jsonResponse({ error: error.message }, 400);
