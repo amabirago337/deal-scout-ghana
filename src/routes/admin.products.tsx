@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Search, Trash2, Pencil, Loader2, Package } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, Loader2, Package, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,22 +28,40 @@ type Product = {
 };
 
 type Brand = { id: string; name: string; slug: string };
-
-const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
+type Category = { id: string; name: string; slug: string; sort_order: number };
+type SpecRow = { key: string; value: string };
 
 type FormState = {
   id?: string;
   slug: string;
   name: string;
   brand: string;
-  category: typeof CATEGORIES[number];
+  category: string;
   image_url: string;
   description: string;
-  specsJson: string;
+  specs: SpecRow[];
 };
 
-const blank: FormState = { slug: "", name: "", brand: "", category: "phones", image_url: "", description: "", specsJson: "{}" };
+const blank: FormState = { slug: "", name: "", brand: "", category: "", image_url: "", description: "", specs: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
+const ADD_CATEGORY_SENTINEL = "__add_category__";
+
+function specsObjectToRows(obj: Record<string, unknown>): SpecRow[] {
+  return Object.entries(obj ?? {}).map(([key, value]) => ({
+    key,
+    value: typeof value === "string" ? value : JSON.stringify(value),
+  }));
+}
+
+function rowsToSpecsObject(rows: SpecRow[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const r of rows) {
+    const k = r.key.trim();
+    if (!k) continue;
+    out[k] = r.value;
+  }
+  return out;
+}
 
 function ProductsAdmin() {
   const [rows, setRows] = useState<Product[]>([]);
@@ -54,9 +72,13 @@ function ProductsAdmin() {
   const [form, setForm] = useState<FormState>(blank);
   const [busy, setBusy] = useState(false);
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [addBrandOpen, setAddBrandOpen] = useState(false);
   const [newBrand, setNewBrand] = useState("");
   const [addingBrand, setAddingBrand] = useState(false);
+  const [addCategoryOpen, setAddCategoryOpen] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,33 +99,38 @@ function ProductsAdmin() {
     try {
       const r = await adminFetch<{ rows: Brand[] }>(`/api/admin/resources?resource=brands&limit=500`);
       setBrands(r.rows);
-    } catch (e) {
-      // non-fatal
-      console.warn("brands load failed", e);
-    }
+    } catch (e) { console.warn("brands load failed", e); }
+  }, []);
+
+  const loadCategories = useCallback(async () => {
+    try {
+      const r = await adminFetch<{ rows: Category[] }>(`/api/admin/resources?resource=categories&limit=500`);
+      setCategories(r.rows);
+    } catch (e) { console.warn("categories load failed", e); }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadBrands(); }, [loadBrands]);
+  useEffect(() => { void loadBrands(); void loadCategories(); }, [loadBrands, loadCategories]);
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Product) => {
     setForm({
       id: p.id, slug: p.slug, name: p.name, brand: p.brand,
-      category: (CATEGORIES as readonly string[]).includes(p.category) ? p.category as FormState["category"] : "phones",
+      category: p.category ?? "",
       image_url: p.image_url ?? "", description: p.description ?? "",
-      specsJson: JSON.stringify(p.specs ?? {}, null, 2),
+      specs: specsObjectToRows(p.specs ?? {}),
     });
     setOpen(true);
   };
 
   const onBrandChange = (v: string) => {
-    if (v === ADD_BRAND_SENTINEL) {
-      setNewBrand("");
-      setAddBrandOpen(true);
-      return;
-    }
+    if (v === ADD_BRAND_SENTINEL) { setNewBrand(""); setAddBrandOpen(true); return; }
     setForm({ ...form, brand: v });
+  };
+
+  const onCategoryChange = (v: string) => {
+    if (v === ADD_CATEGORY_SENTINEL) { setNewCategory(""); setAddCategoryOpen(true); return; }
+    setForm({ ...form, category: v });
   };
 
   const submitNewBrand = async () => {
@@ -119,26 +146,37 @@ function ProductsAdmin() {
       setForm((f) => ({ ...f, brand: r.row.name }));
       setAddBrandOpen(false);
       toast.success("Brand added");
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setAddingBrand(false);
-    }
+    } catch (e) { toast.error((e as Error).message); } finally { setAddingBrand(false); }
+  };
+
+  const submitNewCategory = async () => {
+    const name = newCategory.trim();
+    if (!name) return;
+    setAddingCategory(true);
+    try {
+      const r = await adminFetch<{ row: Category }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "categories", action: "create", payload: { name } }),
+      });
+      setCategories((prev) => [...prev, r.row].sort((a, b) => (a.sort_order - b.sort_order) || a.name.localeCompare(b.name)));
+      setForm((f) => ({ ...f, category: r.row.slug }));
+      setAddCategoryOpen(false);
+      toast.success("Category added");
+    } catch (e) { toast.error((e as Error).message); } finally { setAddingCategory(false); }
   };
 
   const save = async () => {
     setBusy(true);
     try {
-      let specs: Record<string, unknown> = {};
-      try { specs = form.specsJson.trim() ? JSON.parse(form.specsJson) : {}; }
-      catch { throw new Error("Specs must be valid JSON"); }
       if (!form.brand.trim()) throw new Error("Brand is required");
+      if (!form.category.trim()) throw new Error("Category is required");
+      const specs = rowsToSpecsObject(form.specs);
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(),
         name: form.name.trim(),
         brand: form.brand.trim(),
-        category: form.category,
+        category: form.category.trim(),
         image_url: form.image_url.trim() || null,
         description: form.description.trim() || null,
         specs,
@@ -150,11 +188,7 @@ function ProductsAdmin() {
       toast.success(form.id ? "Product updated" : "Product created");
       setOpen(false);
       await load();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
@@ -166,17 +200,26 @@ function ProductsAdmin() {
       });
       toast.success("Deleted");
       await load();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
+    } catch (e) { toast.error((e as Error).message); }
   };
 
-  // Brand options include the currently-selected brand even if it isn't in the brands table yet.
   const brandOptions = (() => {
     const names = new Set(brands.map((b) => b.name));
     if (form.brand && !names.has(form.brand)) names.add(form.brand);
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   })();
+
+  const categoryOptions = (() => {
+    const map = new Map(categories.map((c) => [c.slug, c.name]));
+    if (form.category && !map.has(form.category)) map.set(form.category, form.category);
+    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
+  })();
+
+  const updateSpec = (i: number, patch: Partial<SpecRow>) => {
+    setForm((f) => ({ ...f, specs: f.specs.map((r, idx) => idx === i ? { ...r, ...patch } : r) }));
+  };
+  const addSpec = () => setForm((f) => ({ ...f, specs: [...f.specs, { key: "", value: "" }] }));
+  const removeSpec = (i: number) => setForm((f) => ({ ...f, specs: f.specs.filter((_, idx) => idx !== i) }));
 
   return (
     <div className="space-y-4">
@@ -193,12 +236,7 @@ function ProductsAdmin() {
       <Card className="p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by name, brand, or slug…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="pl-8"
-          />
+          <Input placeholder="Search by name, brand, or slug…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
         </div>
       </Card>
 
@@ -247,7 +285,7 @@ function ProductsAdmin() {
       </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{form.id ? "Edit product" : "New product"}</DialogTitle>
           </DialogHeader>
@@ -260,26 +298,49 @@ function ProductsAdmin() {
                   {brandOptions.map((name) => (
                     <SelectItem key={name} value={name}>{name}</SelectItem>
                   ))}
-                  <SelectItem value={ADD_BRAND_SENTINEL} className="text-primary">
-                    + Add new brand…
-                  </SelectItem>
+                  <SelectItem value={ADD_BRAND_SENTINEL} className="text-primary">+ Add new brand…</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
             <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="iphone-15-pro" /></Field>
             <Field label="Category">
-              <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v as FormState["category"] })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Select value={form.category || undefined} onValueChange={onCategoryChange}>
+                <SelectTrigger><SelectValue placeholder="Select a category…" /></SelectTrigger>
                 <SelectContent>
-                  {CATEGORIES.map((c) => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
+                  {categoryOptions.map((c) => (
+                    <SelectItem key={c.slug} value={c.slug} className="capitalize">{c.name}</SelectItem>
+                  ))}
+                  <SelectItem value={ADD_CATEGORY_SENTINEL} className="text-primary">+ Add new category…</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
             <Field label="Image URL" className="sm:col-span-2"><Input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://…" /></Field>
             <Field label="Description" className="sm:col-span-2"><Textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-            <Field label="Specs (JSON)" className="sm:col-span-2">
-              <Textarea rows={5} className="font-mono text-xs" value={form.specsJson} onChange={(e) => setForm({ ...form, specsJson: e.target.value })} />
-            </Field>
+            <div className="sm:col-span-2">
+              <div className="mb-2 flex items-center justify-between">
+                <Label className="text-xs">Specs</Label>
+                <Button type="button" size="sm" variant="outline" onClick={addSpec}>
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Add spec
+                </Button>
+              </div>
+              {form.specs.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                  No specs yet. Add fields like “Display”, “RAM”, “Battery”…
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {form.specs.map((row, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_1.5fr_auto] items-center gap-2">
+                      <Input placeholder="Field (e.g. RAM)" value={row.key} onChange={(e) => updateSpec(i, { key: e.target.value })} />
+                      <Input placeholder="Value (e.g. 8 GB)" value={row.value} onChange={(e) => updateSpec(i, { value: e.target.value })} />
+                      <Button type="button" size="icon" variant="ghost" className="text-destructive" onClick={() => removeSpec(i)}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
@@ -296,9 +357,7 @@ function ProductsAdmin() {
           <DialogHeader><DialogTitle>Add a new brand</DialogTitle></DialogHeader>
           <Field label="Brand name">
             <Input
-              autoFocus
-              value={newBrand}
-              onChange={(e) => setNewBrand(e.target.value)}
+              autoFocus value={newBrand} onChange={(e) => setNewBrand(e.target.value)}
               placeholder="e.g. Samsung"
               onKeyDown={(e) => { if (e.key === "Enter") void submitNewBrand(); }}
             />
@@ -307,6 +366,25 @@ function ProductsAdmin() {
             <Button variant="ghost" onClick={() => setAddBrandOpen(false)} disabled={addingBrand}>Cancel</Button>
             <Button onClick={submitNewBrand} disabled={addingBrand || !newBrand.trim()}>
               {addingBrand && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add brand
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addCategoryOpen} onOpenChange={setAddCategoryOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add a new category</DialogTitle></DialogHeader>
+          <Field label="Category name">
+            <Input
+              autoFocus value={newCategory} onChange={(e) => setNewCategory(e.target.value)}
+              placeholder="e.g. Cameras"
+              onKeyDown={(e) => { if (e.key === "Enter") void submitNewCategory(); }}
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAddCategoryOpen(false)} disabled={addingCategory}>Cancel</Button>
+            <Button onClick={submitNewCategory} disabled={addingCategory || !newCategory.trim()}>
+              {addingCategory && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add category
             </Button>
           </DialogFooter>
         </DialogContent>
