@@ -68,6 +68,33 @@ export type Database = {
         }
         Relationships: []
       }
+      categories: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       click_events: {
         Row: {
           created_at: string
@@ -280,7 +307,7 @@ export type Database = {
       products: {
         Row: {
           brand: string
-          category: Database["public"]["Enums"]["product_category"]
+          category: string
           created_at: string
           description: string | null
           id: string
@@ -291,7 +318,7 @@ export type Database = {
         }
         Insert: {
           brand: string
-          category: Database["public"]["Enums"]["product_category"]
+          category: string
           created_at?: string
           description?: string | null
           id?: string
@@ -302,7 +329,7 @@ export type Database = {
         }
         Update: {
           brand?: string
-          category?: Database["public"]["Enums"]["product_category"]
+          category?: string
           created_at?: string
           description?: string | null
           id?: string
@@ -612,7 +639,6 @@ export type Database = {
     Enums: {
       app_role: "admin" | "user"
       deal_label: "great_deal" | "fair" | "overpriced"
-      product_category: "phones" | "tvs" | "laptops" | "audio" | "appliances"
       scrape_status: "success" | "failed" | "skipped" | "needs_review"
     }
     CompositeTypes: {
@@ -743,7 +769,6 @@ export const Constants = {
     Enums: {
       app_role: ["admin", "user"],
       deal_label: ["great_deal", "fair", "overpriced"],
-      product_category: ["phones", "tvs", "laptops", "audio", "appliances"],
       scrape_status: ["success", "failed", "skipped", "needs_review"],
     },
   },

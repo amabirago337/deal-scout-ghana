@@ -1,10 +1,10 @@
-// REST: GET /api/deals?category=all|phones|tvs|laptops|audio|appliances
+// REST: GET /api/deals?category=all|<slug>
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { getDeals } from "@/lib/api.server";
 
 const querySchema = z.object({
-  category: z.enum(["all", "phones", "tvs", "laptops", "audio", "appliances"]).optional().default("all"),
+  category: z.string().min(1).max(80).optional().default("all"),
 });
 
 export const Route = createFileRoute("/api/deals")({

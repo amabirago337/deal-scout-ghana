@@ -31,6 +31,7 @@ import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminPricesRouteImport } from './routes/admin.prices'
 import { Route as AdminHistoryRouteImport } from './routes/admin.history'
 import { Route as AdminClicksRouteImport } from './routes/admin.clicks'
+import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as ApiPublicScrapeCronRouteImport } from './routes/api.public.scrape-cron'
 import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
 import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
@@ -151,6 +152,11 @@ const AdminClicksRoute = AdminClicksRouteImport.update({
   path: '/clicks',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiPublicScrapeCronRoute = ApiPublicScrapeCronRouteImport.update({
   id: '/api/public/scrape-cron',
   path: '/api/public/scrape-cron',
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
   '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
   '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
@@ -269,6 +277,7 @@ export interface FileRoutesById {
   '/alerts': typeof AlertsRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
+  '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
   '/admin/history': typeof AdminHistoryRoute
   '/admin/prices': typeof AdminPricesRoute
@@ -304,6 +313,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/categories'
     | '/admin/clicks'
     | '/admin/history'
     | '/admin/prices'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/categories'
     | '/admin/clicks'
     | '/admin/history'
     | '/admin/prices'
@@ -369,6 +380,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/deals'
     | '/search'
+    | '/admin/categories'
     | '/admin/clicks'
     | '/admin/history'
     | '/admin/prices'
@@ -570,6 +582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminClicksRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/categories': {
+      id: '/admin/categories'
+      path: '/categories'
+      fullPath: '/admin/categories'
+      preLoaderRoute: typeof AdminCategoriesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/public/scrape-cron': {
       id: '/api/public/scrape-cron'
       path: '/api/public/scrape-cron'
@@ -637,6 +656,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminCategoriesRoute: typeof AdminCategoriesRoute
   AdminClicksRoute: typeof AdminClicksRoute
   AdminHistoryRoute: typeof AdminHistoryRoute
   AdminPricesRoute: typeof AdminPricesRoute
@@ -651,6 +671,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminCategoriesRoute: AdminCategoriesRoute,
   AdminClicksRoute: AdminClicksRoute,
   AdminHistoryRoute: AdminHistoryRoute,
   AdminPricesRoute: AdminPricesRoute,

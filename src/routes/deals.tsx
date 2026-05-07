@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 const dealsSchema = z.object({
-  category: fallback(z.enum(["all", "phones", "tvs", "laptops", "audio", "appliances"]), "all").default("all"),
+  category: fallback(z.string().min(1).max(80), "all").default("all"),
 });
 
 type DealsInput = z.infer<typeof dealsSchema>;

@@ -18,7 +18,7 @@ const productSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   brand: z.string().min(1),
-  category: z.enum(["phones", "tvs", "laptops", "audio", "appliances"]),
+  category: z.string().min(1).max(80),
   image_url: z.string().url().nullable().optional(),
   description: z.string().nullable().optional(),
   specs: z.record(z.string(), z.unknown()).optional(),
@@ -59,6 +59,13 @@ const brandSchema = z.object({
   slug: z.string().min(1).max(120).optional(),
 });
 
+const categorySchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(80),
+  slug: z.string().min(1).max(120).optional(),
+  sort_order: z.number().int().min(0).max(10000).optional(),
+});
+
 const scrapeTargetSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
@@ -92,11 +99,15 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("brands"), action: z.literal("create"), payload: brandSchema }),
   z.object({ resource: z.literal("brands"), action: z.literal("update"), payload: brandSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("brands"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("categories"), action: z.literal("create"), payload: categorySchema }),
+  z.object({ resource: z.literal("categories"), action: z.literal("update"), payload: categorySchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("categories"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
-function slugifyBrand(name: string): string {
+function slugify(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
+
 
 export const Route = createFileRoute("/api/admin/resources")({
   server: {
@@ -212,16 +223,25 @@ export const Route = createFileRoute("/api/admin/resources")({
         }
 
         if (resource === "lookups") {
-          const [{ data: products }, { data: vendors }, { data: brands }] = await Promise.all([
+          const [{ data: products }, { data: vendors }, { data: brands }, { data: categories }] = await Promise.all([
             sb.from("products").select("id, name, slug, brand").order("name").limit(2000),
             sb.from("vendors").select("id, name, slug").order("name").limit(500),
             sb.from("brands").select("id, name, slug").order("name").limit(1000),
+            sb.from("categories").select("id, name, slug, sort_order").order("sort_order").order("name").limit(500),
           ]);
-          return jsonResponse({ products: products ?? [], vendors: vendors ?? [], brands: brands ?? [] });
+          return jsonResponse({ products: products ?? [], vendors: vendors ?? [], brands: brands ?? [], categories: categories ?? [] });
         }
 
         if (resource === "brands") {
           let query = sb.from("brands").select("*", { count: "exact" }).order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "categories") {
+          let query = sb.from("categories").select("*", { count: "exact" }).order("sort_order").order("name");
           if (q) query = query.ilike("name", `%${q}%`);
           const { data, count, error } = await query.range(offset, offset + limit - 1);
           if (error) return jsonResponse({ error: error.message }, 500);
@@ -423,7 +443,7 @@ export const Route = createFileRoute("/api/admin/resources")({
         if (resource === "brands") {
           if (action === "create") {
             const p = payload as { name: string; slug?: string };
-            const slug = (p.slug && p.slug.trim()) || slugifyBrand(p.name);
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
             if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
             const { data, error } = await sb.from("brands").insert({ name: p.name.trim(), slug } as never).select().single();
             if (error) return jsonResponse({ error: error.message }, 400);
@@ -439,6 +459,31 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
           if (action === "delete") {
             const { error } = await sb.from("brands").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "categories") {
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string; sort_order?: number };
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sb.from("categories").insert({ name: p.name.trim(), slug, sort_order: p.sort_order ?? 0 } as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string; sort_order?: number };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            if (typeof p.sort_order === "number") updates.sort_order = p.sort_order;
+            const { data, error } = await sb.from("categories").update(updates as never).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("categories").delete().eq("id", (payload as { id: string }).id);
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ success: true });
           }
