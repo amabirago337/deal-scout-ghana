@@ -4,9 +4,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { ProductCardData } from "@/components/product-card";
 
-const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
-export type Category = (typeof CATEGORIES)[number];
-export const VALID_CATEGORIES = CATEGORIES;
+export type Category = string;
 
 export type SearchParams = {
   q: string;
@@ -35,8 +33,7 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   const sb = supabaseAdmin;
 
   const term = q.q.trim();
-  const categoryFilter =
-    q.category && (CATEGORIES as readonly string[]).includes(q.category) ? q.category : undefined;
+  const categoryFilter = q.category ? q.category : undefined;
   const brandFilter = q.brand || undefined;
 
   // 1. Trigram-ranked candidate IDs
@@ -169,7 +166,7 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   };
 }
 
-export type DealsParams = { category: "all" | Category };
+export type DealsParams = { category: "all" | string };
 export type DealRow = ProductCardData & {
   product_id: string;
   category: string;
