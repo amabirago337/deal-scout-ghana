@@ -43,7 +43,7 @@ function CategoriesAdmin() {
   useEffect(() => { void load(); }, [load]);
 
   const openNew = () => { setForm(blank); setOpen(true); };
-  const openEdit = (c: Category) => setForm({ id: c.id, name: c.name, slug: c.slug, sort_order: c.sort_order }) || setOpen(true);
+  const openEdit = (c: Category) => { setForm({ id: c.id, name: c.name, slug: c.slug, sort_order: c.sort_order }); setOpen(true); };
 
   const save = async () => {
     if (!form.name.trim()) { toast.error("Name required"); return; }
