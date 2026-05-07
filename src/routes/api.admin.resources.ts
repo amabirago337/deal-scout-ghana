@@ -223,16 +223,25 @@ export const Route = createFileRoute("/api/admin/resources")({
         }
 
         if (resource === "lookups") {
-          const [{ data: products }, { data: vendors }, { data: brands }] = await Promise.all([
+          const [{ data: products }, { data: vendors }, { data: brands }, { data: categories }] = await Promise.all([
             sb.from("products").select("id, name, slug, brand").order("name").limit(2000),
             sb.from("vendors").select("id, name, slug").order("name").limit(500),
             sb.from("brands").select("id, name, slug").order("name").limit(1000),
+            sb.from("categories").select("id, name, slug, sort_order").order("sort_order").order("name").limit(500),
           ]);
-          return jsonResponse({ products: products ?? [], vendors: vendors ?? [], brands: brands ?? [] });
+          return jsonResponse({ products: products ?? [], vendors: vendors ?? [], brands: brands ?? [], categories: categories ?? [] });
         }
 
         if (resource === "brands") {
           let query = sb.from("brands").select("*", { count: "exact" }).order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "categories") {
+          let query = sb.from("categories").select("*", { count: "exact" }).order("sort_order").order("name");
           if (q) query = query.ilike("name", `%${q}%`);
           const { data, count, error } = await query.range(offset, offset + limit - 1);
           if (error) return jsonResponse({ error: error.message }, 500);
@@ -450,6 +459,31 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
           if (action === "delete") {
             const { error } = await sb.from("brands").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "categories") {
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string; sort_order?: number };
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sb.from("categories").insert({ name: p.name.trim(), slug, sort_order: p.sort_order ?? 0 } as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string; sort_order?: number };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            if (typeof p.sort_order === "number") updates.sort_order = p.sort_order;
+            const { data, error } = await sb.from("categories").update(updates as never).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("categories").delete().eq("id", (payload as { id: string }).id);
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ success: true });
           }
