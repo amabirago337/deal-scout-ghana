@@ -307,6 +307,7 @@ export type Database = {
       products: {
         Row: {
           brand: string
+          categories: string[]
           category: string
           created_at: string
           description: string | null
@@ -318,6 +319,7 @@ export type Database = {
         }
         Insert: {
           brand: string
+          categories?: string[]
           category: string
           created_at?: string
           description?: string | null
@@ -329,6 +331,7 @@ export type Database = {
         }
         Update: {
           brand?: string
+          categories?: string[]
           category?: string
           created_at?: string
           description?: string | null
@@ -358,6 +361,30 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
+        }
+        Relationships: []
+      }
+      regions: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          slug?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -534,30 +561,42 @@ export type Database = {
         Row: {
           affiliate_tag: string | null
           created_at: string
+          email: string | null
           id: string
           location: string
           logo_url: string | null
+          map_url: string | null
           name: string
+          phone: string | null
+          region: string | null
           slug: string
           trust_score: number
         }
         Insert: {
           affiliate_tag?: string | null
           created_at?: string
+          email?: string | null
           id?: string
           location: string
           logo_url?: string | null
+          map_url?: string | null
           name: string
+          phone?: string | null
+          region?: string | null
           slug: string
           trust_score?: number
         }
         Update: {
           affiliate_tag?: string | null
           created_at?: string
+          email?: string | null
           id?: string
           location?: string
           logo_url?: string | null
+          map_url?: string | null
           name?: string
+          phone?: string | null
+          region?: string | null
           slug?: string
           trust_score?: number
         }
