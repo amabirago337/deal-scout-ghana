@@ -115,9 +115,12 @@ function ProductsAdmin() {
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Product) => {
+    const cats = (p.categories && p.categories.length > 0)
+      ? p.categories
+      : (p.category ? [p.category] : []);
     setForm({
       id: p.id, slug: p.slug, name: p.name, brand: p.brand,
-      category: p.category ?? "",
+      categories: cats,
       image_url: p.image_url ?? "", description: p.description ?? "",
       specs: specsObjectToRows(p.specs ?? {}),
     });
@@ -129,9 +132,14 @@ function ProductsAdmin() {
     setForm({ ...form, brand: v });
   };
 
-  const onCategoryChange = (v: string) => {
+  const onAddCategorySelect = (v: string) => {
     if (v === ADD_CATEGORY_SENTINEL) { setNewCategory(""); setAddCategoryOpen(true); return; }
-    setForm({ ...form, category: v });
+    if (!v) return;
+    setForm((f) => f.categories.includes(v) ? f : { ...f, categories: [...f.categories, v] });
+  };
+
+  const removeCategory = (slug: string) => {
+    setForm((f) => ({ ...f, categories: f.categories.filter((c) => c !== slug) }));
   };
 
   const submitNewBrand = async () => {
@@ -160,7 +168,7 @@ function ProductsAdmin() {
         body: JSON.stringify({ resource: "categories", action: "create", payload: { name } }),
       });
       setCategories((prev) => [...prev, r.row].sort((a, b) => (a.sort_order - b.sort_order) || a.name.localeCompare(b.name)));
-      setForm((f) => ({ ...f, category: r.row.slug }));
+      setForm((f) => f.categories.includes(r.row.slug) ? f : { ...f, categories: [...f.categories, r.row.slug] });
       setAddCategoryOpen(false);
       toast.success("Category added");
     } catch (e) { toast.error((e as Error).message); } finally { setAddingCategory(false); }
@@ -170,14 +178,16 @@ function ProductsAdmin() {
     setBusy(true);
     try {
       if (!form.brand.trim()) throw new Error("Brand is required");
-      if (!form.category.trim()) throw new Error("Category is required");
+      if (form.categories.length === 0) throw new Error("At least one category is required");
       const specs = rowsToSpecsObject(form.specs);
+      const cats = form.categories.map((c) => c.trim()).filter(Boolean);
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(),
         name: form.name.trim(),
         brand: form.brand.trim(),
-        category: form.category.trim(),
+        category: cats[0],
+        categories: cats,
         image_url: form.image_url.trim() || null,
         description: form.description.trim() || null,
         specs,
@@ -210,11 +220,9 @@ function ProductsAdmin() {
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   })();
 
-  const categoryOptions = (() => {
-    const map = new Map(categories.map((c) => [c.slug, c.name]));
-    if (form.category && !map.has(form.category)) map.set(form.category, form.category);
-    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
-  })();
+  const categoryNameBySlug = (slug: string) =>
+    categories.find((c) => c.slug === slug)?.name ?? slug;
+  const availableCategoryOptions = categories.filter((c) => !form.categories.includes(c.slug));
 
   const updateSpec = (i: number, patch: Partial<SpecRow>) => {
     setForm((f) => ({ ...f, specs: f.specs.map((r, idx) => idx === i ? { ...r, ...patch } : r) }));
