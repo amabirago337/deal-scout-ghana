@@ -312,16 +312,32 @@ function ProductsAdmin() {
               </Select>
             </Field>
             <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="iphone-15-pro" /></Field>
-            <Field label="Category">
-              <Select value={form.category || undefined} onValueChange={onCategoryChange}>
-                <SelectTrigger><SelectValue placeholder="Select a category…" /></SelectTrigger>
-                <SelectContent>
-                  {categoryOptions.map((c) => (
-                    <SelectItem key={c.slug} value={c.slug} className="capitalize">{c.name}</SelectItem>
-                  ))}
-                  <SelectItem value={ADD_CATEGORY_SENTINEL} className="text-primary">+ Add new category…</SelectItem>
-                </SelectContent>
-              </Select>
+            <Field label="Categories" className="sm:col-span-2">
+              <div className="space-y-2">
+                {form.categories.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {form.categories.map((slug) => (
+                      <span key={slug} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs">
+                        <span className="capitalize">{categoryNameBySlug(slug)}</span>
+                        <button type="button" onClick={() => removeCategory(slug)} className="text-muted-foreground hover:text-destructive">
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No categories selected yet.</p>
+                )}
+                <Select value="" onValueChange={onAddCategorySelect}>
+                  <SelectTrigger><SelectValue placeholder="Add a category…" /></SelectTrigger>
+                  <SelectContent>
+                    {availableCategoryOptions.map((c) => (
+                      <SelectItem key={c.slug} value={c.slug} className="capitalize">{c.name}</SelectItem>
+                    ))}
+                    <SelectItem value={ADD_CATEGORY_SENTINEL} className="text-primary">+ Add new category…</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </Field>
             <Field label="Image URL" className="sm:col-span-2"><Input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://…" /></Field>
             <Field label="Description" className="sm:col-span-2"><Textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
