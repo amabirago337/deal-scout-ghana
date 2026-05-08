@@ -483,21 +483,33 @@ function ProductPage() {
         </Card>
       </section>
 
-      {Object.keys(product.specs).length > 0 ? (
-        <section className="mt-12">
-          <h2 className="mb-4 text-xl font-semibold">Specifications</h2>
-          <Card className="overflow-hidden p-0">
-            <dl className="divide-y divide-border">
-              {Object.entries(product.specs).map(([k, v]) => (
-                <div key={k} className="grid grid-cols-3 gap-4 px-5 py-3 text-sm">
-                  <dt className="capitalize text-muted-foreground">{k.replace(/_/g, " ")}</dt>
-                  <dd className="col-span-2 font-medium">{String(v)}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-        </section>
-      ) : null}
+      <section className="mt-12">
+        <h2 className="mb-4 text-xl font-semibold">Specifications</h2>
+        <Card className="overflow-hidden p-0">
+          {Object.keys(product.specs).length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-surface/60">
+                  <TableHead className="w-[40%]">Spec</TableHead>
+                  <TableHead>Value</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Object.entries(product.specs).map(([k, v]) => (
+                  <TableRow key={k}>
+                    <TableCell className="capitalize text-muted-foreground">{k.replace(/_/g, " ")}</TableCell>
+                    <TableCell className="font-medium">{String(v)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="px-6 py-10 text-center text-sm text-muted-foreground">
+              No specifications listed for this product yet.
+            </div>
+          )}
+        </Card>
+      </section>
     </div>
   );
 }
