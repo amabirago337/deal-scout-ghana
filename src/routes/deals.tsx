@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { Flame, Smartphone, Tv, Laptop, Headphones, Refrigerator, Layers, Share2 } from "lucide-react";
+import { Flame, Layers, Share2 } from "lucide-react";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { formatGHS, formatPercent } from "@/lib/format";
