@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Search, Trash2, Pencil, Loader2, Store, Tag } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, Loader2, Store, Tag, MapPin } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
@@ -15,18 +16,26 @@ export const Route = createFileRoute("/admin/vendors")({ component: VendorsAndBr
 
 type Vendor = {
   id: string; slug: string; name: string; location: string;
+  region: string | null; phone: string | null; email: string | null; map_url: string | null;
   logo_url: string | null; trust_score: number; affiliate_tag: string | null;
 };
 
 type VendorFormState = {
   id?: string; slug: string; name: string; location: string;
+  region: string; phone: string; email: string; map_url: string;
   logo_url: string; trust_score: number; affiliate_tag: string;
 };
-const blankVendor: VendorFormState = { slug: "", name: "", location: "", logo_url: "", trust_score: 70, affiliate_tag: "" };
+const blankVendor: VendorFormState = {
+  slug: "", name: "", location: "", region: "", phone: "", email: "", map_url: "",
+  logo_url: "", trust_score: 70, affiliate_tag: "",
+};
 
 type Brand = { id: string; name: string; slug: string };
+type Region = { id: string; name: string; slug: string };
 type BrandFormState = { id?: string; name: string; slug: string };
 const blankBrand: BrandFormState = { name: "", slug: "" };
+
+const ADD_REGION_SENTINEL = "__add_region__";
 
 function VendorsAndBrandsAdmin() {
   return (
@@ -51,6 +60,10 @@ function VendorsSection() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<VendorFormState>(blankVendor);
   const [busy, setBusy] = useState(false);
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [addRegionOpen, setAddRegionOpen] = useState(false);
+  const [newRegion, setNewRegion] = useState("");
+  const [addingRegion, setAddingRegion] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,15 +77,45 @@ function VendorsSection() {
     finally { setLoading(false); }
   }, [q]);
 
+  const loadRegions = useCallback(async () => {
+    try {
+      const r = await adminFetch<{ rows: Region[] }>(`/api/admin/resources?resource=regions&limit=500`);
+      setRegions(r.rows);
+    } catch (e) { console.warn("regions load failed", e); }
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void loadRegions(); }, [loadRegions]);
 
   const openNew = () => { setForm(blankVendor); setOpen(true); };
   const openEdit = (v: Vendor) => {
     setForm({
       id: v.id, slug: v.slug, name: v.name, location: v.location,
+      region: v.region ?? "", phone: v.phone ?? "", email: v.email ?? "", map_url: v.map_url ?? "",
       logo_url: v.logo_url ?? "", trust_score: v.trust_score, affiliate_tag: v.affiliate_tag ?? "",
     });
     setOpen(true);
+  };
+
+  const onRegionChange = (v: string) => {
+    if (v === ADD_REGION_SENTINEL) { setNewRegion(""); setAddRegionOpen(true); return; }
+    setForm({ ...form, region: v });
+  };
+
+  const submitNewRegion = async () => {
+    const name = newRegion.trim();
+    if (!name) return;
+    setAddingRegion(true);
+    try {
+      const r = await adminFetch<{ row: Region }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "regions", action: "create", payload: { name } }),
+      });
+      setRegions((prev) => [...prev, r.row].sort((a, b) => a.name.localeCompare(b.name)));
+      setForm((f) => ({ ...f, region: r.row.name }));
+      setAddRegionOpen(false);
+      toast.success("Region added");
+    } catch (e) { toast.error((e as Error).message); } finally { setAddingRegion(false); }
   };
 
   const save = async () => {
@@ -81,6 +124,10 @@ function VendorsSection() {
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(), name: form.name.trim(), location: form.location.trim(),
+        region: form.region.trim() || null,
+        phone: form.phone.trim() || null,
+        email: form.email.trim() || null,
+        map_url: form.map_url.trim() || null,
         logo_url: form.logo_url.trim() || null,
         trust_score: Number(form.trust_score) || 70,
         affiliate_tag: form.affiliate_tag.trim() || null,
@@ -108,6 +155,12 @@ function VendorsSection() {
     } catch (e) { toast.error((e as Error).message); }
   };
 
+  const regionOptions = (() => {
+    const names = new Set(regions.map((r) => r.name));
+    if (form.region && !names.has(form.region)) names.add(form.region);
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  })();
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -133,9 +186,9 @@ function VendorsSection() {
                 <TableHead className="w-[60px]">Logo</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Location</TableHead>
+                <TableHead>Region</TableHead>
+                <TableHead>Contact</TableHead>
                 <TableHead>Trust</TableHead>
-                <TableHead>Affiliate tag</TableHead>
-                <TableHead>Slug</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -151,9 +204,11 @@ function VendorsSection() {
                   </TableCell>
                   <TableCell className="font-medium">{v.name}</TableCell>
                   <TableCell className="text-muted-foreground">{v.location}</TableCell>
+                  <TableCell className="text-muted-foreground">{v.region ?? "—"}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {v.phone || "—"}{v.email ? <><br />{v.email}</> : null}
+                  </TableCell>
                   <TableCell className="tabular-nums">{v.trust_score}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{v.affiliate_tag ?? "—"}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{v.slug}</TableCell>
                   <TableCell className="text-right">
                     <Button size="icon" variant="ghost" onClick={() => openEdit(v)}><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" className="text-destructive" onClick={() => remove(v.id)}><Trash2 className="h-4 w-4" /></Button>
@@ -166,19 +221,55 @@ function VendorsSection() {
       </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
           <DialogHeader><DialogTitle>{form.id ? "Edit vendor" : "New vendor"}</DialogTitle></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="jumia-gh" /></Field>
-            <Field label="Location"><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Accra" /></Field>
+            <Field label="City / Location"><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Accra" /></Field>
+            <Field label="Region">
+              <Select value={form.region || undefined} onValueChange={onRegionChange}>
+                <SelectTrigger><SelectValue placeholder="Select a region…" /></SelectTrigger>
+                <SelectContent>
+                  {regionOptions.map((name) => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                  <SelectItem value={ADD_REGION_SENTINEL} className="text-primary">+ Add new region…</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Phone"><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+233 24 000 0000" /></Field>
+            <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="hello@vendor.com" /></Field>
+            <Field label="Google Maps URL / Address" className="sm:col-span-2">
+              <Input value={form.map_url} onChange={(e) => setForm({ ...form, map_url: e.target.value })} placeholder="https://maps.google.com/?q=..." />
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" /> Paste the share link from Google Maps.</p>
+            </Field>
             <Field label="Trust score (0-100)"><Input type="number" min={0} max={100} value={form.trust_score} onChange={(e) => setForm({ ...form, trust_score: Number(e.target.value) })} /></Field>
+            <Field label="Affiliate tag"><Input value={form.affiliate_tag} onChange={(e) => setForm({ ...form, affiliate_tag: e.target.value })} placeholder="?aff=mysite" /></Field>
             <Field label="Logo URL" className="sm:col-span-2"><Input value={form.logo_url} onChange={(e) => setForm({ ...form, logo_url: e.target.value })} /></Field>
-            <Field label="Affiliate tag" className="sm:col-span-2"><Input value={form.affiliate_tag} onChange={(e) => setForm({ ...form, affiliate_tag: e.target.value })} placeholder="?aff=mysite" /></Field>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
             <Button onClick={save} disabled={busy}>{busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{form.id ? "Save changes" : "Create"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addRegionOpen} onOpenChange={setAddRegionOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add a new region</DialogTitle></DialogHeader>
+          <Field label="Region name">
+            <Input
+              autoFocus value={newRegion} onChange={(e) => setNewRegion(e.target.value)}
+              placeholder="e.g. Greater Accra"
+              onKeyDown={(e) => { if (e.key === "Enter") void submitNewRegion(); }}
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAddRegionOpen(false)} disabled={addingRegion}>Cancel</Button>
+            <Button onClick={submitNewRegion} disabled={addingRegion || !newRegion.trim()}>
+              {addingRegion && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add region
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -21,6 +21,7 @@ type Product = {
   name: string;
   brand: string;
   category: string;
+  categories: string[] | null;
   image_url: string | null;
   description: string | null;
   specs: Record<string, unknown>;
@@ -36,13 +37,13 @@ type FormState = {
   slug: string;
   name: string;
   brand: string;
-  category: string;
+  categories: string[];
   image_url: string;
   description: string;
   specs: SpecRow[];
 };
 
-const blank: FormState = { slug: "", name: "", brand: "", category: "", image_url: "", description: "", specs: [] };
+const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
 const ADD_CATEGORY_SENTINEL = "__add_category__";
 
@@ -114,9 +115,12 @@ function ProductsAdmin() {
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Product) => {
+    const cats = (p.categories && p.categories.length > 0)
+      ? p.categories
+      : (p.category ? [p.category] : []);
     setForm({
       id: p.id, slug: p.slug, name: p.name, brand: p.brand,
-      category: p.category ?? "",
+      categories: cats,
       image_url: p.image_url ?? "", description: p.description ?? "",
       specs: specsObjectToRows(p.specs ?? {}),
     });
@@ -128,9 +132,14 @@ function ProductsAdmin() {
     setForm({ ...form, brand: v });
   };
 
-  const onCategoryChange = (v: string) => {
+  const onAddCategorySelect = (v: string) => {
     if (v === ADD_CATEGORY_SENTINEL) { setNewCategory(""); setAddCategoryOpen(true); return; }
-    setForm({ ...form, category: v });
+    if (!v) return;
+    setForm((f) => f.categories.includes(v) ? f : { ...f, categories: [...f.categories, v] });
+  };
+
+  const removeCategory = (slug: string) => {
+    setForm((f) => ({ ...f, categories: f.categories.filter((c) => c !== slug) }));
   };
 
   const submitNewBrand = async () => {
@@ -159,7 +168,7 @@ function ProductsAdmin() {
         body: JSON.stringify({ resource: "categories", action: "create", payload: { name } }),
       });
       setCategories((prev) => [...prev, r.row].sort((a, b) => (a.sort_order - b.sort_order) || a.name.localeCompare(b.name)));
-      setForm((f) => ({ ...f, category: r.row.slug }));
+      setForm((f) => f.categories.includes(r.row.slug) ? f : { ...f, categories: [...f.categories, r.row.slug] });
       setAddCategoryOpen(false);
       toast.success("Category added");
     } catch (e) { toast.error((e as Error).message); } finally { setAddingCategory(false); }
@@ -169,14 +178,16 @@ function ProductsAdmin() {
     setBusy(true);
     try {
       if (!form.brand.trim()) throw new Error("Brand is required");
-      if (!form.category.trim()) throw new Error("Category is required");
+      if (form.categories.length === 0) throw new Error("At least one category is required");
       const specs = rowsToSpecsObject(form.specs);
+      const cats = form.categories.map((c) => c.trim()).filter(Boolean);
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(),
         name: form.name.trim(),
         brand: form.brand.trim(),
-        category: form.category.trim(),
+        category: cats[0],
+        categories: cats,
         image_url: form.image_url.trim() || null,
         description: form.description.trim() || null,
         specs,
@@ -209,11 +220,9 @@ function ProductsAdmin() {
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   })();
 
-  const categoryOptions = (() => {
-    const map = new Map(categories.map((c) => [c.slug, c.name]));
-    if (form.category && !map.has(form.category)) map.set(form.category, form.category);
-    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
-  })();
+  const categoryNameBySlug = (slug: string) =>
+    categories.find((c) => c.slug === slug)?.name ?? slug;
+  const availableCategoryOptions = categories.filter((c) => !form.categories.includes(c.slug));
 
   const updateSpec = (i: number, patch: Partial<SpecRow>) => {
     setForm((f) => ({ ...f, specs: f.specs.map((r, idx) => idx === i ? { ...r, ...patch } : r) }));
@@ -303,16 +312,32 @@ function ProductsAdmin() {
               </Select>
             </Field>
             <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="iphone-15-pro" /></Field>
-            <Field label="Category">
-              <Select value={form.category || undefined} onValueChange={onCategoryChange}>
-                <SelectTrigger><SelectValue placeholder="Select a category…" /></SelectTrigger>
-                <SelectContent>
-                  {categoryOptions.map((c) => (
-                    <SelectItem key={c.slug} value={c.slug} className="capitalize">{c.name}</SelectItem>
-                  ))}
-                  <SelectItem value={ADD_CATEGORY_SENTINEL} className="text-primary">+ Add new category…</SelectItem>
-                </SelectContent>
-              </Select>
+            <Field label="Categories" className="sm:col-span-2">
+              <div className="space-y-2">
+                {form.categories.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {form.categories.map((slug) => (
+                      <span key={slug} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs">
+                        <span className="capitalize">{categoryNameBySlug(slug)}</span>
+                        <button type="button" onClick={() => removeCategory(slug)} className="text-muted-foreground hover:text-destructive">
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No categories selected yet.</p>
+                )}
+                <Select value="" onValueChange={onAddCategorySelect}>
+                  <SelectTrigger><SelectValue placeholder="Add a category…" /></SelectTrigger>
+                  <SelectContent>
+                    {availableCategoryOptions.map((c) => (
+                      <SelectItem key={c.slug} value={c.slug} className="capitalize">{c.name}</SelectItem>
+                    ))}
+                    <SelectItem value={ADD_CATEGORY_SENTINEL} className="text-primary">+ Add new category…</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </Field>
             <Field label="Image URL" className="sm:col-span-2"><Input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://…" /></Field>
             <Field label="Description" className="sm:col-span-2"><Textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>

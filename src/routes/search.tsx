@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
 const LOCATIONS = ["Accra", "Kumasi", "Tema", "Takoradi"] as const;
 
 
@@ -68,9 +67,16 @@ function SearchPage() {
   const navigate = useNavigate({ from: "/search" });
   const [query, setQuery] = useState(search.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
 
-  // Keep local input in sync if URL changes
   useEffect(() => setQuery(search.q), [search.q]);
+  useEffect(() => {
+    void (async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.from("categories").select("slug, name").order("sort_order").order("name");
+      if (data) setCategories(data);
+    })();
+  }, []);
 
   const update = (patch: Partial<SearchInput>) =>
     navigate({ search: (prev: SearchInput) => ({ ...prev, ...patch }) });
@@ -148,12 +154,12 @@ function SearchPage() {
                   onClick={() => update({ category: "" })}
                   label="All"
                 />
-                {CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <FilterChip
-                    key={c}
-                    active={search.category === c}
-                    onClick={() => update({ category: search.category === c ? "" : c })}
-                    label={c}
+                    key={c.slug}
+                    active={search.category === c.slug}
+                    onClick={() => update({ category: search.category === c.slug ? "" : c.slug })}
+                    label={c.name}
                   />
                 ))}
               </div>

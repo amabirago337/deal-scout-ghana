@@ -23,7 +23,7 @@ const getCategoryData = createServerFn({ method: "GET" })
     const { data: products } = await sb
       .from("products")
       .select("id, slug, name, brand, image_url")
-      .eq("category", slug)
+      .or(`category.eq.${slug},categories.cs.{${slug}}`)
       .order("name", { ascending: true });
 
     const info: CategoryInfo = catRow ?? { slug, name: slug };

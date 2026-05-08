@@ -19,6 +19,7 @@ const productSchema = z.object({
   name: z.string().min(1),
   brand: z.string().min(1),
   category: z.string().min(1).max(80),
+  categories: z.array(z.string().min(1).max(80)).optional(),
   image_url: z.string().url().nullable().optional(),
   description: z.string().nullable().optional(),
   specs: z.record(z.string(), z.unknown()).optional(),
@@ -28,9 +29,18 @@ const vendorSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   location: z.string().min(1),
+  region: z.string().max(100).nullable().optional(),
+  phone: z.string().max(40).nullable().optional(),
+  email: z.string().email().max(200).nullable().optional().or(z.literal("").transform(() => null)),
+  map_url: z.string().url().max(2000).nullable().optional().or(z.literal("").transform(() => null)),
   logo_url: z.string().url().nullable().optional(),
   trust_score: z.number().int().min(0).max(100).default(70),
   affiliate_tag: z.string().nullable().optional(),
+});
+const regionSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(100),
+  slug: z.string().min(1).max(120).optional(),
 });
 const priceSchema = z.object({
   id: z.string().uuid().optional(),
@@ -101,7 +111,9 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("brands"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("categories"), action: z.literal("create"), payload: categorySchema }),
   z.object({ resource: z.literal("categories"), action: z.literal("update"), payload: categorySchema.extend({ id: z.string().uuid() }) }),
-  z.object({ resource: z.literal("categories"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("regions"), action: z.literal("create"), payload: regionSchema }),
+  z.object({ resource: z.literal("regions"), action: z.literal("update"), payload: regionSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("regions"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
 function slugify(name: string): string {
@@ -242,6 +254,14 @@ export const Route = createFileRoute("/api/admin/resources")({
 
         if (resource === "categories") {
           let query = sb.from("categories").select("*", { count: "exact" }).order("sort_order").order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "regions") {
+          let query = sb.from("regions").select("*", { count: "exact" }).order("name");
           if (q) query = query.ilike("name", `%${q}%`);
           const { data, count, error } = await query.range(offset, offset + limit - 1);
           if (error) return jsonResponse({ error: error.message }, 500);
@@ -484,6 +504,30 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
           if (action === "delete") {
             const { error } = await sb.from("categories").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
+        if (resource === "regions") {
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string };
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sb.from("regions").insert({ name: p.name.trim(), slug } as never).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            const { data, error } = await sb.from("regions").update(updates as never).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sb.from("regions").delete().eq("id", (payload as { id: string }).id);
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ success: true });
           }

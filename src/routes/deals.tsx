@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { Flame, Smartphone, Tv, Laptop, Headphones, Refrigerator, Layers, Share2 } from "lucide-react";
+import { Flame, Layers, Share2 } from "lucide-react";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { formatGHS, formatPercent } from "@/lib/format";
@@ -111,18 +111,20 @@ export const Route = createFileRoute("/deals")({
   },
 });
 
-const CATEGORY_NAV = [
-  { slug: "all", label: "All deals", Icon: Layers },
-  { slug: "phones", label: "Phones", Icon: Smartphone },
-  { slug: "tvs", label: "TVs", Icon: Tv },
-  { slug: "laptops", label: "Laptops", Icon: Laptop },
-  { slug: "audio", label: "Audio", Icon: Headphones },
-  { slug: "appliances", label: "Appliances", Icon: Refrigerator },
-] as const;
-
 function DealsPage() {
   const { deals, topDeal } = Route.useLoaderData();
   const search = Route.useSearch();
+  const [categoryNav, setCategoryNav] = useState<{ slug: string; label: string }[]>([
+    { slug: "all", label: "All deals" },
+  ]);
+
+  useEffect(() => {
+    void (async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.from("categories").select("slug, name").order("sort_order").order("name");
+      if (data) setCategoryNav([{ slug: "all", label: "All deals" }, ...data.map((c) => ({ slug: c.slug, label: c.name }))]);
+    })();
+  }, []);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
@@ -145,7 +147,7 @@ function DealsPage() {
       {/* Sticky category nav */}
       <div className="sticky top-14 z-20 -mx-4 mt-6 border-b border-border bg-background/85 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {CATEGORY_NAV.map(({ slug, label, Icon }) => {
+          {categoryNav.map(({ slug, label }) => {
             const active = search.category === slug;
             return (
               <Link
@@ -153,13 +155,13 @@ function DealsPage() {
                 to="/deals"
                 search={{ category: slug }}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm capitalize transition-colors",
                   active
                     ? "border-primary/40 bg-primary/15 text-primary"
                     : "border-border bg-surface text-muted-foreground hover:bg-accent hover:text-foreground"
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Layers className="h-3.5 w-3.5" />
                 {label}
               </Link>
             );
