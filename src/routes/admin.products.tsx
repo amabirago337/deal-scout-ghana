@@ -21,6 +21,7 @@ type Product = {
   name: string;
   brand: string;
   category: string;
+  categories: string[] | null;
   image_url: string | null;
   description: string | null;
   specs: Record<string, unknown>;
@@ -36,13 +37,13 @@ type FormState = {
   slug: string;
   name: string;
   brand: string;
-  category: string;
+  categories: string[];
   image_url: string;
   description: string;
   specs: SpecRow[];
 };
 
-const blank: FormState = { slug: "", name: "", brand: "", category: "", image_url: "", description: "", specs: [] };
+const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
 const ADD_CATEGORY_SENTINEL = "__add_category__";
 
