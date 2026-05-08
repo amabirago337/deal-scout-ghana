@@ -67,9 +67,16 @@ function SearchPage() {
   const navigate = useNavigate({ from: "/search" });
   const [query, setQuery] = useState(search.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
 
-  // Keep local input in sync if URL changes
   useEffect(() => setQuery(search.q), [search.q]);
+  useEffect(() => {
+    void (async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.from("categories").select("slug, name").order("sort_order").order("name");
+      if (data) setCategories(data);
+    })();
+  }, []);
 
   const update = (patch: Partial<SearchInput>) =>
     navigate({ search: (prev: SearchInput) => ({ ...prev, ...patch }) });
