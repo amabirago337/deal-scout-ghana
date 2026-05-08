@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["phones", "tvs", "laptops", "audio", "appliances"] as const;
 const LOCATIONS = ["Accra", "Kumasi", "Tema", "Takoradi"] as const;
 
 
