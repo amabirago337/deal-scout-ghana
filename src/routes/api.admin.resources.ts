@@ -111,7 +111,9 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("brands"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("categories"), action: z.literal("create"), payload: categorySchema }),
   z.object({ resource: z.literal("categories"), action: z.literal("update"), payload: categorySchema.extend({ id: z.string().uuid() }) }),
-  z.object({ resource: z.literal("categories"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("regions"), action: z.literal("create"), payload: regionSchema }),
+  z.object({ resource: z.literal("regions"), action: z.literal("update"), payload: regionSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("regions"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
 function slugify(name: string): string {
