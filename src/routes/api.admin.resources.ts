@@ -19,6 +19,7 @@ const productSchema = z.object({
   name: z.string().min(1),
   brand: z.string().min(1),
   category: z.string().min(1).max(80),
+  categories: z.array(z.string().min(1).max(80)).optional(),
   image_url: z.string().url().nullable().optional(),
   description: z.string().nullable().optional(),
   specs: z.record(z.string(), z.unknown()).optional(),
@@ -28,9 +29,18 @@ const vendorSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   location: z.string().min(1),
+  region: z.string().max(100).nullable().optional(),
+  phone: z.string().max(40).nullable().optional(),
+  email: z.string().email().max(200).nullable().optional().or(z.literal("").transform(() => null)),
+  map_url: z.string().url().max(2000).nullable().optional().or(z.literal("").transform(() => null)),
   logo_url: z.string().url().nullable().optional(),
   trust_score: z.number().int().min(0).max(100).default(70),
   affiliate_tag: z.string().nullable().optional(),
+});
+const regionSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(100),
+  slug: z.string().min(1).max(120).optional(),
 });
 const priceSchema = z.object({
   id: z.string().uuid().optional(),
