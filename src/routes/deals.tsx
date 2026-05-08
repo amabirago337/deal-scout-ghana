@@ -111,18 +111,20 @@ export const Route = createFileRoute("/deals")({
   },
 });
 
-const CATEGORY_NAV = [
-  { slug: "all", label: "All deals", Icon: Layers },
-  { slug: "phones", label: "Phones", Icon: Smartphone },
-  { slug: "tvs", label: "TVs", Icon: Tv },
-  { slug: "laptops", label: "Laptops", Icon: Laptop },
-  { slug: "audio", label: "Audio", Icon: Headphones },
-  { slug: "appliances", label: "Appliances", Icon: Refrigerator },
-] as const;
-
 function DealsPage() {
   const { deals, topDeal } = Route.useLoaderData();
   const search = Route.useSearch();
+  const [categoryNav, setCategoryNav] = useState<{ slug: string; label: string }[]>([
+    { slug: "all", label: "All deals" },
+  ]);
+
+  useEffect(() => {
+    void (async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.from("categories").select("slug, name").order("sort_order").order("name");
+      if (data) setCategoryNav([{ slug: "all", label: "All deals" }, ...data.map((c) => ({ slug: c.slug, label: c.name }))]);
+    })();
+  }, []);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
