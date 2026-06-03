@@ -114,15 +114,23 @@ export const Route = createFileRoute("/deals")({
 function DealsPage() {
   const { deals, topDeal } = Route.useLoaderData();
   const search = Route.useSearch();
-  const [categoryNav, setCategoryNav] = useState<{ slug: string; label: string }[]>([
-    { slug: "all", label: "All deals" },
+  const [categoryNav, setCategoryNav] = useState<{ slug: string; label: string; depth: number }[]>([
+    { slug: "all", label: "All deals", depth: 0 },
   ]);
 
   useEffect(() => {
     void (async () => {
       const { supabase } = await import("@/integrations/supabase/client");
-      const { data } = await supabase.from("categories").select("slug, name").order("sort_order").order("name");
-      if (data) setCategoryNav([{ slug: "all", label: "All deals" }, ...data.map((c) => ({ slug: c.slug, label: c.name }))]);
+      const { data } = await supabase.from("categories").select("id, slug, name, parent_id").order("sort_order").order("name");
+      if (!data) return;
+      const list = data.map((c) => ({ id: c.id, slug: c.slug, name: c.name, parent_id: (c.parent_id ?? null) as string | null }));
+      const parents = list.filter((c) => !c.parent_id);
+      const ordered: { slug: string; label: string; depth: number }[] = [{ slug: "all", label: "All deals", depth: 0 }];
+      for (const p of parents) {
+        ordered.push({ slug: p.slug, label: p.name, depth: 0 });
+        list.filter((c) => c.parent_id === p.id).forEach((c) => ordered.push({ slug: c.slug, label: c.name, depth: 1 }));
+      }
+      setCategoryNav(ordered);
     })();
   }, []);
 
