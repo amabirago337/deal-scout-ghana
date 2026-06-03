@@ -190,6 +190,7 @@ export type DealsParams = { category: "all" | string };
 export type DealRow = ProductCardData & {
   product_id: string;
   category: string;
+  categories: string[];
   vendor_name: string | null;
   savings: number;
 };
