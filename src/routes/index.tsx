@@ -4,14 +4,14 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight, Bell } from "lucide-react";
+import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers } from "lucide-react";
 import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
 import { AlertModal } from "@/components/alert-modal";
 
 const HOME_CACHE_TTL = 60; // seconds
 
 const loadHomeData = async () => {
-  const [trending, stats, categoryCounts] = await Promise.all([
+  const [trending, stats, productRows, categoryRows] = await Promise.all([
     supabase
       .from("deal_scores")
       .select("product_id, current_best_price, avg_30d, discount_pct, label, products!inner(slug, name, brand, category, image_url)")
@@ -23,7 +23,8 @@ const loadHomeData = async () => {
       supabase.from("vendors").select("*", { count: "exact", head: true }),
       supabase.from("deal_scores").select("discount_pct").gt("discount_pct", 0),
     ]),
-    supabase.from("products").select("category"),
+    supabase.from("products").select("category, categories"),
+    supabase.from("categories").select("id, slug, name, parent_id, sort_order").order("sort_order").order("name"),
   ]);
 
   const [pCount, vCount, scores] = stats;
@@ -31,8 +32,26 @@ const loadHomeData = async () => {
     ? scores.data.reduce((s, r) => s + Number(r.discount_pct), 0) / scores.data.length
     : 0;
 
+  // Count products per slug (primary or in array)
   const counts: Record<string, number> = {};
-  categoryCounts.data?.forEach((r) => { counts[r.category] = (counts[r.category] || 0) + 1; });
+  (productRows.data ?? []).forEach((p) => {
+    const slugs = new Set<string>();
+    if (p.category) slugs.add(p.category);
+    (p.categories ?? []).forEach((s: string) => slugs.add(s));
+    slugs.forEach((s) => { counts[s] = (counts[s] || 0) + 1; });
+  });
+
+  // Top-level categories (parent_id null). For each parent, count includes descendants.
+  const allCats = (categoryRows.data ?? []).map((c) => ({
+    id: c.id, slug: c.slug, name: c.name, parent_id: c.parent_id as string | null, sort_order: c.sort_order ?? 0,
+  }));
+  const topCats = allCats
+    .filter((c) => !c.parent_id)
+    .map((p) => {
+      const childSlugs = allCats.filter((c) => c.parent_id === p.id).map((c) => c.slug);
+      const total = (counts[p.slug] ?? 0) + childSlugs.reduce((s, sl) => s + (counts[sl] ?? 0), 0);
+      return { slug: p.slug, name: p.name, productCount: total };
+    });
 
   return {
     trending: trending.data ?? [],
@@ -41,7 +60,8 @@ const loadHomeData = async () => {
       vendors: vCount.count ?? 0,
       avgSavings,
     },
-    categoryCounts: counts,
+    topCategories: topCats,
+    totalCategoryCount: allCats.filter((c) => !c.parent_id).length,
   };
 };
 
