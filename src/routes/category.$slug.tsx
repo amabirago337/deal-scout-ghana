@@ -2,37 +2,52 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
+import { descendantSlugs, childrenOf, type CategoryNode } from "@/lib/categories";
 
 type CategoryInfo = { slug: string; name: string };
+type Subcat = { slug: string; name: string };
 
 const getCategoryData = createServerFn({ method: "GET" })
   .inputValidator((slug: unknown) => {
     if (typeof slug !== "string" || !slug.trim()) throw new Error("invalid");
     return slug;
   })
-  .handler(async ({ data: slug }): Promise<{ category: CategoryInfo; products: ProductCardData[] }> => {
+  .handler(async ({ data: slug }): Promise<{ category: CategoryInfo; subcategories: Subcat[]; products: ProductCardData[] }> => {
     const sb = supabaseAdmin;
 
-    // Resolve display name from categories table; fall back to slug.
-    const { data: catRow } = await sb
-      .from("categories")
-      .select("slug, name")
-      .eq("slug", slug)
-      .maybeSingle();
+    // Pull the full category tree once — small table.
+    const { data: allCats } = await sb.from("categories").select("id, slug, name, sort_order, parent_id");
+    const tree: CategoryNode[] = (allCats ?? []).map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      sort_order: c.sort_order ?? 0,
+      parent_id: c.parent_id ?? null,
+    }));
+
+    const node = tree.find((c) => c.slug === slug);
+    const slugs = descendantSlugs(tree, slug);
+    const info: CategoryInfo = node ? { slug: node.slug, name: node.name } : { slug, name: slug };
+    const subcategories: Subcat[] = node
+      ? childrenOf(tree, node.slug).map((c) => ({ slug: c.slug, name: c.name }))
+      : [];
+
+    // Match products where primary `category` is in the slug set, OR the array column contains any of them.
+    const orClauses = [
+      `category.in.(${slugs.map((s) => `"${s}"`).join(",")})`,
+      ...slugs.map((s) => `categories.cs.{${s}}`),
+    ].join(",");
 
     const { data: products } = await sb
       .from("products")
       .select("id, slug, name, brand, image_url")
-      .or(`category.eq.${slug},categories.cs.{${slug}}`)
+      .or(orClauses)
       .order("name", { ascending: true });
-
-    const info: CategoryInfo = catRow ?? { slug, name: slug };
 
     const ids = (products ?? []).map((p) => p.id);
     if (ids.length === 0) {
-      // If neither a known category nor any matching product, treat as not found.
-      if (!catRow) throw new Error("not_found");
-      return { category: info, products: [] };
+      if (!node) throw new Error("not_found");
+      return { category: info, subcategories, products: [] };
     }
 
     const [pricesRes, dealsRes] = await Promise.all([
@@ -70,7 +85,7 @@ const getCategoryData = createServerFn({ method: "GET" })
       })
       .sort((a, b) => (a.best_price ?? Infinity) - (b.best_price ?? Infinity));
 
-    return { category: info, products: cards };
+    return { category: info, subcategories, products: cards };
   });
 
 export const Route = createFileRoute("/category/$slug")({
@@ -121,12 +136,14 @@ export const Route = createFileRoute("/category/$slug")({
 });
 
 function CategoryPage() {
-  const { category, products } = Route.useLoaderData() as { category: CategoryInfo; products: ProductCardData[] };
+  const { category, subcategories, products } = Route.useLoaderData();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
       <nav className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/" className="hover:text-foreground">Home</Link>
+        <span>/</span>
+        <Link to="/categories" className="hover:text-foreground">Categories</Link>
         <span>/</span>
         <span className="capitalize text-foreground">{category.name}</span>
       </nav>
@@ -137,6 +154,24 @@ function CategoryPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         {products.length} {products.length === 1 ? "product" : "products"} · sorted by price
       </p>
+
+      {subcategories.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground self-center mr-1">
+            Subcategories:
+          </span>
+          {subcategories.map((s) => (
+            <Link
+              key={s.slug}
+              to="/category/$slug"
+              params={{ slug: s.slug }}
+              className="rounded-full border border-border bg-surface px-3 py-1 text-xs capitalize hover:border-primary/40 hover:bg-surface-elevated"
+            >
+              {s.name}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {products.length === 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-border bg-surface/30 p-12 text-center text-sm text-muted-foreground">
