@@ -352,8 +352,10 @@ function ProductsAdmin() {
                 <Select value="" onValueChange={onAddCategorySelect}>
                   <SelectTrigger><SelectValue placeholder="Add a category…" /></SelectTrigger>
                   <SelectContent>
-                    {availableCategoryOptions.map((c) => (
-                      <SelectItem key={c.slug} value={c.slug} className="capitalize">{c.name}</SelectItem>
+                    {availableCategoryOptions.map(({ c, depth }) => (
+                      <SelectItem key={c.slug} value={c.slug} className="capitalize">
+                        {depth > 0 ? `↳ ${c.name}` : c.name}
+                      </SelectItem>
                     ))}
                     <SelectItem value={ADD_CATEGORY_SENTINEL} className="text-primary">+ Add new category…</SelectItem>
                   </SelectContent>
