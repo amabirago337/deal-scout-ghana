@@ -28,16 +28,14 @@ const getDeals = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => dealsSchema.parse(input))
   .handler(async ({ data }): Promise<{ deals: DealRow[]; topDeal: DealRow | null }> => {
     const sb = supabaseAdmin;
-    let q = sb
+    const { data: rows } = await sb
       .from("deal_scores")
       .select(
-        "product_id, current_best_price, avg_30d, discount_pct, label, best_vendor_id, products!inner(slug, name, brand, category, image_url), vendors(name)"
+        "product_id, current_best_price, avg_30d, discount_pct, label, best_vendor_id, products!inner(slug, name, brand, category, categories, image_url), vendors(name)"
       )
       .gt("discount_pct", 0)
       .order("discount_pct", { ascending: false })
       .limit(60);
-
-    const { data: rows } = await q;
     type Row = {
       product_id: string;
       current_best_price: number | string;
@@ -45,7 +43,7 @@ const getDeals = createServerFn({ method: "GET" })
       discount_pct: number | string;
       label: string;
       best_vendor_id: string | null;
-      products: { slug: string; name: string; brand: string; category: string; image_url: string | null };
+      products: { slug: string; name: string; brand: string; category: string; categories: string[] | null; image_url: string | null };
       vendors: { name: string } | null;
     };
     const all = ((rows ?? []) as Row[]).map((r) => {
@@ -57,6 +55,7 @@ const getDeals = createServerFn({ method: "GET" })
         name: r.products.name,
         brand: r.products.brand,
         category: r.products.category,
+        categories: r.products.categories ?? [],
         image_url: r.products.image_url,
         best_price: best,
         avg_30d: avg,
@@ -66,7 +65,16 @@ const getDeals = createServerFn({ method: "GET" })
       } satisfies DealRow;
     });
 
-    const filtered = data.category === "all" ? all : all.filter((d) => d.category === data.category);
+    let filtered = all;
+    if (data.category !== "all") {
+      const { data: allCats } = await sb.from("categories").select("id, slug, parent_id");
+      const { descendantSlugs } = await import("@/lib/categories");
+      const list = (allCats ?? []).map((c) => ({
+        id: c.id, slug: c.slug, name: "", sort_order: 0, parent_id: c.parent_id ?? null,
+      }));
+      const allowed = new Set(descendantSlugs(list, data.category));
+      filtered = all.filter((d) => allowed.has(d.category) || d.categories.some((s) => allowed.has(s)));
+    }
     return { deals: filtered, topDeal: filtered[0] ?? null };
   });
 
