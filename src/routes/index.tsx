@@ -83,17 +83,14 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-const CATEGORIES = [
-  { slug: "phones", label: "Phones", Icon: Smartphone },
-  { slug: "tvs", label: "TVs", Icon: Tv },
-  { slug: "laptops", label: "Laptops", Icon: Laptop },
-  { slug: "audio", label: "Audio", Icon: Headphones },
-  { slug: "appliances", label: "Appliances", Icon: Refrigerator },
-] as const;
+const MAX_HOME_CATEGORIES = 10;
 
 function HomePage() {
-  const { trending, stats, categoryCounts } = Route.useLoaderData();
+  const { trending, stats, topCategories, totalCategoryCount } = Route.useLoaderData();
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
+
+  const shownCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
+  const hasMore = totalCategoryCount > shownCategories.length || topCategories.length === 0;
 
   return (
     <div>
