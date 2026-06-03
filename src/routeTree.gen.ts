@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as DealsRouteImport } from './routes/deals'
+import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
@@ -50,6 +51,11 @@ const SearchRoute = SearchRouteImport.update({
 const DealsRoute = DealsRouteImport.update({
   id: '/deals',
   path: '/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CategoriesRoute = CategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AlertsRoute = AlertsRouteImport.update({
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/alerts': typeof AlertsRoute
+  '/categories': typeof CategoriesRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
   '/admin/categories': typeof AdminCategoriesRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
+  '/categories': typeof CategoriesRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
   '/admin/categories': typeof AdminCategoriesRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/alerts': typeof AlertsRoute
+  '/categories': typeof CategoriesRoute
   '/deals': typeof DealsRoute
   '/search': typeof SearchRoute
   '/admin/categories': typeof AdminCategoriesRoute
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/alerts'
+    | '/categories'
     | '/deals'
     | '/search'
     | '/admin/categories'
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/alerts'
+    | '/categories'
     | '/deals'
     | '/search'
     | '/admin/categories'
@@ -378,6 +389,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/alerts'
+    | '/categories'
     | '/deals'
     | '/search'
     | '/admin/categories'
@@ -413,6 +425,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   AlertsRoute: typeof AlertsRoute
+  CategoriesRoute: typeof CategoriesRoute
   DealsRoute: typeof DealsRoute
   SearchRoute: typeof SearchRoute
   ApiAdminRoute: typeof ApiAdminRouteWithChildren
@@ -440,6 +453,13 @@ declare module '@tanstack/react-router' {
       path: '/deals'
       fullPath: '/deals'
       preLoaderRoute: typeof DealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/categories': {
+      id: '/categories'
+      path: '/categories'
+      fullPath: '/categories'
+      preLoaderRoute: typeof CategoriesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/alerts': {
@@ -723,6 +743,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   AlertsRoute: AlertsRoute,
+  CategoriesRoute: CategoriesRoute,
   DealsRoute: DealsRoute,
   SearchRoute: SearchRoute,
   ApiAdminRoute: ApiAdminRouteWithChildren,

@@ -67,16 +67,27 @@ function SearchPage() {
   const navigate = useNavigate({ from: "/search" });
   const [query, setQuery] = useState(search.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
+  const [categories, setCategories] = useState<{ slug: string; name: string; parent_id: string | null; id: string }[]>([]);
 
   useEffect(() => setQuery(search.q), [search.q]);
   useEffect(() => {
     void (async () => {
       const { supabase } = await import("@/integrations/supabase/client");
-      const { data } = await supabase.from("categories").select("slug, name").order("sort_order").order("name");
-      if (data) setCategories(data);
+      const { data } = await supabase.from("categories").select("id, slug, name, parent_id").order("sort_order").order("name");
+      if (data) setCategories(data.map((c) => ({ id: c.id, slug: c.slug, name: c.name, parent_id: c.parent_id ?? null })));
     })();
   }, []);
+
+  // Group: top-level parents first, then their children indented underneath.
+  const groupedCategories = (() => {
+    const parents = categories.filter((c) => !c.parent_id);
+    const out: { slug: string; name: string; depth: number }[] = [];
+    for (const p of parents) {
+      out.push({ slug: p.slug, name: p.name, depth: 0 });
+      categories.filter((c) => c.parent_id === p.id).forEach((c) => out.push({ slug: c.slug, name: c.name, depth: 1 }));
+    }
+    return out;
+  })();
 
   const update = (patch: Partial<SearchInput>) =>
     navigate({ search: (prev: SearchInput) => ({ ...prev, ...patch }) });
@@ -154,12 +165,12 @@ function SearchPage() {
                   onClick={() => update({ category: "" })}
                   label="All"
                 />
-                {categories.map((c) => (
+                {groupedCategories.map((c) => (
                   <FilterChip
                     key={c.slug}
                     active={search.category === c.slug}
                     onClick={() => update({ category: search.category === c.slug ? "" : c.slug })}
-                    label={c.name}
+                    label={c.depth > 0 ? `↳ ${c.name}` : c.name}
                   />
                 ))}
               </div>

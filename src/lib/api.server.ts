@@ -33,15 +33,26 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   const sb = supabaseAdmin;
 
   const term = q.q.trim();
-  const categoryFilter = q.category ? q.category : undefined;
   const brandFilter = q.brand || undefined;
 
-  // 1. Trigram-ranked candidate IDs
+  // Resolve descendant slugs for the selected category (parent + all children).
+  let categorySlugs: string[] | null = null;
+  if (q.category) {
+    const { data: allCats } = await sb.from("categories").select("id, slug, parent_id");
+    const { descendantSlugs } = await import("@/lib/categories");
+    const list = (allCats ?? []).map((c) => ({
+      id: c.id, slug: c.slug, name: "", sort_order: 0, parent_id: c.parent_id ?? null,
+    }));
+    categorySlugs = descendantSlugs(list, q.category);
+  }
+
+  // 1. Trigram-ranked candidate IDs — RPC only supports a single slug, so when we
+  // have multiple descendant slugs we skip the SQL category filter and post-filter below.
   const { data: ranked, error: rpcErr } = await sb.rpc("search_products", {
     q: term,
-    category_filter: categoryFilter,
+    category_filter: categorySlugs && categorySlugs.length === 1 ? categorySlugs[0] : undefined,
     brand_filter: brandFilter,
-    result_limit: 300,
+    result_limit: 600,
   });
 
   if (rpcErr) {
@@ -61,12 +72,21 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
 
   // 2. Fetch full product rows and prices/deal scores
   const [productsRes, pricesRes, dealsRes] = await Promise.all([
-    sb.from("products").select("id, slug, name, brand, image_url, category").in("id", ids),
+    sb.from("products").select("id, slug, name, brand, image_url, category, categories").in("id", ids),
     sb.from("prices").select("product_id, price_ghs, in_stock, vendors!inner(location)").in("product_id", ids),
     sb.from("deal_scores").select("product_id, avg_30d, discount_pct").in("product_id", ids),
   ]);
 
-  const products = productsRes.data ?? [];
+  let products = productsRes.data ?? [];
+
+  // Post-filter by descendant slug set when filter resolved to multiple slugs.
+  if (categorySlugs && categorySlugs.length > 1) {
+    const allowed = new Set(categorySlugs);
+    products = products.filter((p) => {
+      const arr = (p as { categories?: string[] | null }).categories ?? [];
+      return allowed.has(p.category) || arr.some((s) => allowed.has(s));
+    });
+  }
 
   type PR = {
     product_id: string;
@@ -170,6 +190,7 @@ export type DealsParams = { category: "all" | string };
 export type DealRow = ProductCardData & {
   product_id: string;
   category: string;
+  categories: string[];
   vendor_name: string | null;
   savings: number;
 };
@@ -179,7 +200,7 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
   const { data: rows } = await sb
     .from("deal_scores")
     .select(
-      "product_id, current_best_price, avg_30d, discount_pct, label, best_vendor_id, products!inner(slug, name, brand, category, image_url), vendors(name)"
+      "product_id, current_best_price, avg_30d, discount_pct, label, best_vendor_id, products!inner(slug, name, brand, category, categories, image_url), vendors(name)"
     )
     .gt("discount_pct", 0)
     .order("discount_pct", { ascending: false })
@@ -192,7 +213,7 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
     discount_pct: number | string;
     label: string;
     best_vendor_id: string | null;
-    products: { slug: string; name: string; brand: string; category: string; image_url: string | null };
+    products: { slug: string; name: string; brand: string; category: string; categories: string[] | null; image_url: string | null };
     vendors: { name: string } | null;
   };
   const all = ((rows ?? []) as Row[]).map((r) => {
@@ -204,6 +225,7 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
       name: r.products.name,
       brand: r.products.brand,
       category: r.products.category,
+      categories: r.products.categories ?? [],
       image_url: r.products.image_url,
       best_price: best,
       avg_30d: avg,
@@ -213,6 +235,15 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
     } satisfies DealRow;
   });
 
-  const filtered = category === "all" ? all : all.filter((d) => d.category === category);
+  let filtered = all;
+  if (category !== "all") {
+    const { data: allCats } = await sb.from("categories").select("id, slug, parent_id");
+    const { descendantSlugs } = await import("@/lib/categories");
+    const list = (allCats ?? []).map((c) => ({
+      id: c.id, slug: c.slug, name: "", sort_order: 0, parent_id: c.parent_id ?? null,
+    }));
+    const allowed = new Set(descendantSlugs(list, category));
+    filtered = all.filter((d) => allowed.has(d.category) || d.categories.some((s) => allowed.has(s)));
+  }
   return { deals: filtered, topDeal: filtered[0] ?? null };
 }

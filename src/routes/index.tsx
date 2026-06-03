@@ -4,14 +4,14 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Smartphone, Tv, Laptop, Headphones, Refrigerator, ArrowRight, Bell } from "lucide-react";
+import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers } from "lucide-react";
 import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
 import { AlertModal } from "@/components/alert-modal";
 
 const HOME_CACHE_TTL = 60; // seconds
 
 const loadHomeData = async () => {
-  const [trending, stats, categoryCounts] = await Promise.all([
+  const [trending, stats, productRows, categoryRows] = await Promise.all([
     supabase
       .from("deal_scores")
       .select("product_id, current_best_price, avg_30d, discount_pct, label, products!inner(slug, name, brand, category, image_url)")
@@ -23,7 +23,8 @@ const loadHomeData = async () => {
       supabase.from("vendors").select("*", { count: "exact", head: true }),
       supabase.from("deal_scores").select("discount_pct").gt("discount_pct", 0),
     ]),
-    supabase.from("products").select("category"),
+    supabase.from("products").select("category, categories"),
+    supabase.from("categories").select("id, slug, name, parent_id, sort_order").order("sort_order").order("name"),
   ]);
 
   const [pCount, vCount, scores] = stats;
@@ -31,8 +32,26 @@ const loadHomeData = async () => {
     ? scores.data.reduce((s, r) => s + Number(r.discount_pct), 0) / scores.data.length
     : 0;
 
+  // Count products per slug (primary or in array)
   const counts: Record<string, number> = {};
-  categoryCounts.data?.forEach((r) => { counts[r.category] = (counts[r.category] || 0) + 1; });
+  (productRows.data ?? []).forEach((p) => {
+    const slugs = new Set<string>();
+    if (p.category) slugs.add(p.category);
+    (p.categories ?? []).forEach((s: string) => slugs.add(s));
+    slugs.forEach((s) => { counts[s] = (counts[s] || 0) + 1; });
+  });
+
+  // Top-level categories (parent_id null). For each parent, count includes descendants.
+  const allCats = (categoryRows.data ?? []).map((c) => ({
+    id: c.id, slug: c.slug, name: c.name, parent_id: c.parent_id as string | null, sort_order: c.sort_order ?? 0,
+  }));
+  const topCats = allCats
+    .filter((c) => !c.parent_id)
+    .map((p) => {
+      const childSlugs = allCats.filter((c) => c.parent_id === p.id).map((c) => c.slug);
+      const total = (counts[p.slug] ?? 0) + childSlugs.reduce((s, sl) => s + (counts[sl] ?? 0), 0);
+      return { slug: p.slug, name: p.name, productCount: total };
+    });
 
   return {
     trending: trending.data ?? [],
@@ -41,7 +60,8 @@ const loadHomeData = async () => {
       vendors: vCount.count ?? 0,
       avgSavings,
     },
-    categoryCounts: counts,
+    topCategories: topCats,
+    totalCategoryCount: allCats.filter((c) => !c.parent_id).length,
   };
 };
 
@@ -63,17 +83,14 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-const CATEGORIES = [
-  { slug: "phones", label: "Phones", Icon: Smartphone },
-  { slug: "tvs", label: "TVs", Icon: Tv },
-  { slug: "laptops", label: "Laptops", Icon: Laptop },
-  { slug: "audio", label: "Audio", Icon: Headphones },
-  { slug: "appliances", label: "Appliances", Icon: Refrigerator },
-] as const;
+const MAX_HOME_CATEGORIES = 10;
 
 function HomePage() {
-  const { trending, stats, categoryCounts } = Route.useLoaderData();
+  const { trending, stats, topCategories, totalCategoryCount } = Route.useLoaderData();
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
+
+  const shownCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
+  const hasMore = totalCategoryCount > shownCategories.length || topCategories.length === 0;
 
   return (
     <div>
@@ -129,26 +146,52 @@ function HomePage() {
 
       {/* CATEGORIES */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Browse categories
-        </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-          {CATEGORIES.map(({ slug, label, Icon }) => (
-            <Link
-              key={slug}
-              to="/category/$slug"
-              params={{ slug }}
-              className="group rounded-xl border border-border bg-surface p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
-            >
-              <Icon className="mb-3 h-5 w-5 text-primary" />
-              <div className="font-medium">{label}</div>
-              <div className="tabular mt-1 text-xs text-muted-foreground">
-                {categoryCounts[slug] ?? 0} products
-              </div>
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Browse categories
+          </h2>
+          {hasMore && (
+            <Link to="/categories" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+              See more categories <ArrowRight className="h-4 w-4" />
             </Link>
-          ))}
+          )}
         </div>
+        {shownCategories.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-surface/30 p-8 text-center text-sm text-muted-foreground">
+            No categories yet — admins can add them in the dashboard.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {shownCategories.map((c: { slug: string; name: string; productCount: number }) => (
+              <Link
+                key={c.slug}
+                to="/category/$slug"
+                params={{ slug: c.slug }}
+                className="group rounded-xl border border-border bg-surface p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
+              >
+                <TagIcon className="mb-3 h-5 w-5 text-primary" />
+                <div className="font-medium capitalize">{c.name}</div>
+                <div className="tabular mt-1 text-xs text-muted-foreground">
+                  {c.productCount} {c.productCount === 1 ? "product" : "products"}
+                </div>
+              </Link>
+            ))}
+            {hasMore && (
+              <Link
+                to="/categories"
+                className="group flex flex-col items-start justify-between rounded-xl border border-dashed border-border bg-surface/40 p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
+              >
+                <Layers className="mb-3 h-5 w-5 text-primary" />
+                <div className="font-medium">See more</div>
+                <div className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+                  All categories <ArrowRight className="h-3 w-3" />
+                </div>
+              </Link>
+            )}
+          </div>
+        )}
       </section>
+
 
       {/* TRENDING DEALS */}
       <section className="mx-auto mt-12 max-w-7xl px-4 sm:px-6">

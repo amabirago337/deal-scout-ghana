@@ -74,6 +74,7 @@ const categorySchema = z.object({
   name: z.string().min(1).max(80),
   slug: z.string().min(1).max(120).optional(),
   sort_order: z.number().int().min(0).max(10000).optional(),
+  parent_id: z.string().uuid().nullable().optional(),
 });
 
 const scrapeTargetSchema = z.object({
@@ -111,6 +112,7 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("brands"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("categories"), action: z.literal("create"), payload: categorySchema }),
   z.object({ resource: z.literal("categories"), action: z.literal("update"), payload: categorySchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("categories"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("regions"), action: z.literal("create"), payload: regionSchema }),
   z.object({ resource: z.literal("regions"), action: z.literal("update"), payload: regionSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("regions"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
@@ -486,18 +488,27 @@ export const Route = createFileRoute("/api/admin/resources")({
 
         if (resource === "categories") {
           if (action === "create") {
-            const p = payload as { name: string; slug?: string; sort_order?: number };
+            const p = payload as { name: string; slug?: string; sort_order?: number; parent_id?: string | null };
             const slug = (p.slug && p.slug.trim()) || slugify(p.name);
             if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
-            const { data, error } = await sb.from("categories").insert({ name: p.name.trim(), slug, sort_order: p.sort_order ?? 0 } as never).select().single();
+            const { data, error } = await sb.from("categories").insert({
+              name: p.name.trim(),
+              slug,
+              sort_order: p.sort_order ?? 0,
+              parent_id: p.parent_id ?? null,
+            } as never).select().single();
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ row: data });
           }
           if (action === "update") {
-            const p = payload as { id: string; name: string; slug?: string; sort_order?: number };
+            const p = payload as { id: string; name: string; slug?: string; sort_order?: number; parent_id?: string | null };
             const updates: Record<string, unknown> = { name: p.name.trim() };
             if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
             if (typeof p.sort_order === "number") updates.sort_order = p.sort_order;
+            if (p.parent_id !== undefined) {
+              if (p.parent_id === p.id) return jsonResponse({ error: "category_cannot_be_its_own_parent" }, 400);
+              updates.parent_id = p.parent_id;
+            }
             const { data, error } = await sb.from("categories").update(updates as never).eq("id", p.id).select().single();
             if (error) return jsonResponse({ error: error.message }, 400);
             return jsonResponse({ row: data });
@@ -508,6 +519,7 @@ export const Route = createFileRoute("/api/admin/resources")({
             return jsonResponse({ success: true });
           }
         }
+
 
         if (resource === "regions") {
           if (action === "create") {
