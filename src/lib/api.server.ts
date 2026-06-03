@@ -72,12 +72,21 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
 
   // 2. Fetch full product rows and prices/deal scores
   const [productsRes, pricesRes, dealsRes] = await Promise.all([
-    sb.from("products").select("id, slug, name, brand, image_url, category").in("id", ids),
+    sb.from("products").select("id, slug, name, brand, image_url, category, categories").in("id", ids),
     sb.from("prices").select("product_id, price_ghs, in_stock, vendors!inner(location)").in("product_id", ids),
     sb.from("deal_scores").select("product_id, avg_30d, discount_pct").in("product_id", ids),
   ]);
 
-  const products = productsRes.data ?? [];
+  let products = productsRes.data ?? [];
+
+  // Post-filter by descendant slug set when filter resolved to multiple slugs.
+  if (categorySlugs && categorySlugs.length > 1) {
+    const allowed = new Set(categorySlugs);
+    products = products.filter((p) => {
+      const arr = (p as { categories?: string[] | null }).categories ?? [];
+      return allowed.has(p.category) || arr.some((s) => allowed.has(s));
+    });
+  }
 
   type PR = {
     product_id: string;
