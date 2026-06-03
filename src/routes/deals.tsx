@@ -20,6 +20,7 @@ type DealsInput = z.infer<typeof dealsSchema>;
 type DealRow = ProductCardData & {
   product_id: string;
   category: string;
+  categories: string[];
   vendor_name: string | null;
   savings: number;
 };
