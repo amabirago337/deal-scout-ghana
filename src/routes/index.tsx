@@ -146,26 +146,52 @@ function HomePage() {
 
       {/* CATEGORIES */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Browse categories
-        </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-          {CATEGORIES.map(({ slug, label, Icon }) => (
-            <Link
-              key={slug}
-              to="/category/$slug"
-              params={{ slug }}
-              className="group rounded-xl border border-border bg-surface p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
-            >
-              <Icon className="mb-3 h-5 w-5 text-primary" />
-              <div className="font-medium">{label}</div>
-              <div className="tabular mt-1 text-xs text-muted-foreground">
-                {categoryCounts[slug] ?? 0} products
-              </div>
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Browse categories
+          </h2>
+          {hasMore && (
+            <Link to="/categories" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+              See more categories <ArrowRight className="h-4 w-4" />
             </Link>
-          ))}
+          )}
         </div>
+        {shownCategories.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-surface/30 p-8 text-center text-sm text-muted-foreground">
+            No categories yet — admins can add them in the dashboard.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {shownCategories.map((c: { slug: string; name: string; productCount: number }) => (
+              <Link
+                key={c.slug}
+                to="/category/$slug"
+                params={{ slug: c.slug }}
+                className="group rounded-xl border border-border bg-surface p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
+              >
+                <TagIcon className="mb-3 h-5 w-5 text-primary" />
+                <div className="font-medium capitalize">{c.name}</div>
+                <div className="tabular mt-1 text-xs text-muted-foreground">
+                  {c.productCount} {c.productCount === 1 ? "product" : "products"}
+                </div>
+              </Link>
+            ))}
+            {hasMore && (
+              <Link
+                to="/categories"
+                className="group flex flex-col items-start justify-between rounded-xl border border-dashed border-border bg-surface/40 p-4 transition-all hover:border-primary/40 hover:bg-surface-elevated"
+              >
+                <Layers className="mb-3 h-5 w-5 text-primary" />
+                <div className="font-medium">See more</div>
+                <div className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+                  All categories <ArrowRight className="h-3 w-3" />
+                </div>
+              </Link>
+            )}
+          </div>
+        )}
       </section>
+
 
       {/* TRENDING DEALS */}
       <section className="mx-auto mt-12 max-w-7xl px-4 sm:px-6">
