@@ -29,7 +29,7 @@ type Product = {
 };
 
 type Brand = { id: string; name: string; slug: string };
-type Category = { id: string; name: string; slug: string; sort_order: number };
+type Category = { id: string; name: string; slug: string; sort_order: number; parent_id: string | null };
 type SpecRow = { key: string; value: string };
 
 type FormState = {
@@ -222,7 +222,28 @@ function ProductsAdmin() {
 
   const categoryNameBySlug = (slug: string) =>
     categories.find((c) => c.slug === slug)?.name ?? slug;
-  const availableCategoryOptions = categories.filter((c) => !form.categories.includes(c.slug));
+  // Order categories hierarchically: each parent followed by its children.
+  const availableCategoryOptions = (() => {
+    const filtered = categories.filter((c) => !form.categories.includes(c.slug));
+    const parents = filtered.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+    const byParent = new Map<string, Category[]>();
+    filtered.filter((c) => c.parent_id).forEach((c) => {
+      const arr = byParent.get(c.parent_id!) ?? [];
+      arr.push(c);
+      byParent.set(c.parent_id!, arr);
+    });
+    const out: { c: Category; depth: number }[] = [];
+    for (const p of parents) {
+      out.push({ c: p, depth: 0 });
+      const kids = (byParent.get(p.id) ?? []).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+      for (const k of kids) out.push({ c: k, depth: 1 });
+    }
+    // orphans
+    for (const c of filtered) {
+      if (c.parent_id && !categories.find((x) => x.id === c.parent_id)) out.push({ c, depth: 0 });
+    }
+    return out;
+  })();
 
   const updateSpec = (i: number, patch: Partial<SpecRow>) => {
     setForm((f) => ({ ...f, specs: f.specs.map((r, idx) => idx === i ? { ...r, ...patch } : r) }));
