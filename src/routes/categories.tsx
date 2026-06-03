@@ -91,7 +91,7 @@ function CategoriesPage() {
               </Link>
               {children.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-3">
-                  {children.map((c) => (
+                  {children.map((c: Cat) => (
                     <Link
                       key={c.id}
                       to="/category/$slug"
@@ -112,7 +112,7 @@ function CategoriesPage() {
         <div className="mt-8">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Other</h3>
           <div className="flex flex-wrap gap-2">
-            {orphans.map((c) => (
+            {orphans.map((c: Cat) => (
               <Link
                 key={c.id}
                 to="/category/$slug"
