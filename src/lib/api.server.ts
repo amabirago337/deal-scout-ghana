@@ -33,15 +33,26 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   const sb = supabaseAdmin;
 
   const term = q.q.trim();
-  const categoryFilter = q.category ? q.category : undefined;
   const brandFilter = q.brand || undefined;
 
-  // 1. Trigram-ranked candidate IDs
+  // Resolve descendant slugs for the selected category (parent + all children).
+  let categorySlugs: string[] | null = null;
+  if (q.category) {
+    const { data: allCats } = await sb.from("categories").select("id, slug, parent_id");
+    const { descendantSlugs } = await import("@/lib/categories");
+    const list = (allCats ?? []).map((c) => ({
+      id: c.id, slug: c.slug, name: "", sort_order: 0, parent_id: c.parent_id ?? null,
+    }));
+    categorySlugs = descendantSlugs(list, q.category);
+  }
+
+  // 1. Trigram-ranked candidate IDs — RPC only supports a single slug, so when we
+  // have multiple descendant slugs we skip the SQL category filter and post-filter below.
   const { data: ranked, error: rpcErr } = await sb.rpc("search_products", {
     q: term,
-    category_filter: categoryFilter,
+    category_filter: categorySlugs && categorySlugs.length === 1 ? categorySlugs[0] : undefined,
     brand_filter: brandFilter,
-    result_limit: 300,
+    result_limit: 600,
   });
 
   if (rpcErr) {
