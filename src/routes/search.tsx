@@ -165,12 +165,12 @@ function SearchPage() {
                   onClick={() => update({ category: "" })}
                   label="All"
                 />
-                {categories.map((c) => (
+                {groupedCategories.map((c) => (
                   <FilterChip
                     key={c.slug}
                     active={search.category === c.slug}
                     onClick={() => update({ category: search.category === c.slug ? "" : c.slug })}
-                    label={c.name}
+                    label={c.depth > 0 ? `↳ ${c.name}` : c.name}
                   />
                 ))}
               </div>
