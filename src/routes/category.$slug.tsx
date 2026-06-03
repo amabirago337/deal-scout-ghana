@@ -160,7 +160,7 @@ function CategoryPage() {
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground self-center mr-1">
             Subcategories:
           </span>
-          {subcategories.map((s) => (
+          {subcategories.map((s: Subcat) => (
             <Link
               key={s.slug}
               to="/category/$slug"
