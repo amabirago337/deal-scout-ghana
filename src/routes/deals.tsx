@@ -155,7 +155,7 @@ function DealsPage() {
       {/* Sticky category nav */}
       <div className="sticky top-14 z-20 -mx-4 mt-6 border-b border-border bg-background/85 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {categoryNav.map(({ slug, label }) => {
+          {categoryNav.map(({ slug, label, depth }) => {
             const active = search.category === slug;
             return (
               <Link
@@ -164,12 +164,13 @@ function DealsPage() {
                 search={{ category: slug }}
                 className={cn(
                   "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm capitalize transition-colors",
+                  depth > 0 && "text-xs",
                   active
                     ? "border-primary/40 bg-primary/15 text-primary"
                     : "border-border bg-surface text-muted-foreground hover:bg-accent hover:text-foreground"
                 )}
               >
-                <Layers className="h-3.5 w-3.5" />
+                {depth === 0 ? <Layers className="h-3.5 w-3.5" /> : <span className="text-muted-foreground">↳</span>}
                 {label}
               </Link>
             );
