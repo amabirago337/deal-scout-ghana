@@ -199,7 +199,7 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
   const { data: rows } = await sb
     .from("deal_scores")
     .select(
-      "product_id, current_best_price, avg_30d, discount_pct, label, best_vendor_id, products!inner(slug, name, brand, category, image_url), vendors(name)"
+      "product_id, current_best_price, avg_30d, discount_pct, label, best_vendor_id, products!inner(slug, name, brand, category, categories, image_url), vendors(name)"
     )
     .gt("discount_pct", 0)
     .order("discount_pct", { ascending: false })
@@ -212,7 +212,7 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
     discount_pct: number | string;
     label: string;
     best_vendor_id: string | null;
-    products: { slug: string; name: string; brand: string; category: string; image_url: string | null };
+    products: { slug: string; name: string; brand: string; category: string; categories: string[] | null; image_url: string | null };
     vendors: { name: string } | null;
   };
   const all = ((rows ?? []) as Row[]).map((r) => {
@@ -224,6 +224,7 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
       name: r.products.name,
       brand: r.products.brand,
       category: r.products.category,
+      categories: r.products.categories ?? [],
       image_url: r.products.image_url,
       best_price: best,
       avg_30d: avg,
@@ -233,6 +234,15 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
     } satisfies DealRow;
   });
 
-  const filtered = category === "all" ? all : all.filter((d) => d.category === category);
+  let filtered = all;
+  if (category !== "all") {
+    const { data: allCats } = await sb.from("categories").select("id, slug, parent_id");
+    const { descendantSlugs } = await import("@/lib/categories");
+    const list = (allCats ?? []).map((c) => ({
+      id: c.id, slug: c.slug, name: "", sort_order: 0, parent_id: c.parent_id ?? null,
+    }));
+    const allowed = new Set(descendantSlugs(list, category));
+    filtered = all.filter((d) => allowed.has(d.category) || d.categories.some((s) => allowed.has(s)));
+  }
   return { deals: filtered, topDeal: filtered[0] ?? null };
 }
