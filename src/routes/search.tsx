@@ -78,14 +78,18 @@ function SearchPage() {
     })();
   }, []);
 
-  // Group: top-level parents first, then their children indented underneath.
+  // Recursive depth-first walk so 3rd+ level subcategories are visible too.
   const groupedCategories = (() => {
-    const parents = categories.filter((c) => !c.parent_id);
     const out: { slug: string; name: string; depth: number }[] = [];
-    for (const p of parents) {
-      out.push({ slug: p.slug, name: p.name, depth: 0 });
-      categories.filter((c) => c.parent_id === p.id).forEach((c) => out.push({ slug: c.slug, name: c.name, depth: 1 }));
-    }
+    const walk = (parentId: string | null, depth: number) => {
+      categories
+        .filter((c) => (c.parent_id ?? null) === parentId)
+        .forEach((c) => {
+          out.push({ slug: c.slug, name: c.name, depth });
+          walk(c.id, depth + 1);
+        });
+    };
+    walk(null, 0);
     return out;
   })();
 

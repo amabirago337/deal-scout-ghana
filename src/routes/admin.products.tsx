@@ -222,26 +222,26 @@ function ProductsAdmin() {
 
   const categoryNameBySlug = (slug: string) =>
     categories.find((c) => c.slug === slug)?.name ?? slug;
-  // Order categories hierarchically: each parent followed by its children.
+  // Recursive depth-first walk so nested subcategories at any depth are selectable.
   const availableCategoryOptions = (() => {
-    const filtered = categories.filter((c) => !form.categories.includes(c.slug));
-    const parents = filtered.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
-    const byParent = new Map<string, Category[]>();
-    filtered.filter((c) => c.parent_id).forEach((c) => {
-      const arr = byParent.get(c.parent_id!) ?? [];
-      arr.push(c);
-      byParent.set(c.parent_id!, arr);
-    });
     const out: { c: Category; depth: number }[] = [];
-    for (const p of parents) {
-      out.push({ c: p, depth: 0 });
-      const kids = (byParent.get(p.id) ?? []).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
-      for (const k of kids) out.push({ c: k, depth: 1 });
-    }
-    // orphans
-    for (const c of filtered) {
-      if (c.parent_id && !categories.find((x) => x.id === c.parent_id)) out.push({ c, depth: 0 });
-    }
+    const sortFn = (a: Category, b: Category) =>
+      a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+    const walk = (parentId: string | null, depth: number) => {
+      categories
+        .filter((c) => (c.parent_id ?? null) === parentId)
+        .sort(sortFn)
+        .forEach((c) => {
+          if (!form.categories.includes(c.slug)) out.push({ c, depth });
+          walk(c.id, depth + 1);
+        });
+    };
+    walk(null, 0);
+    // Orphans (parent_id refers to a missing row)
+    const known = new Set(categories.map((c) => c.id));
+    categories
+      .filter((c) => c.parent_id && !known.has(c.parent_id) && !form.categories.includes(c.slug))
+      .forEach((c) => out.push({ c, depth: 0 }));
     return out;
   })();
 
