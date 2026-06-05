@@ -104,7 +104,7 @@ function CategoriesPage() {
         </div>
       ) : (
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {roots.map((n) => (
+          {roots.map((n: Node) => (
             <div key={n.cat.id} className="rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary/40">
               <Link
                 to="/category/$slug"
