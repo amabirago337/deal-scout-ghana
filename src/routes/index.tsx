@@ -41,17 +41,20 @@ const loadHomeData = async () => {
     slugs.forEach((s) => { counts[s] = (counts[s] || 0) + 1; });
   });
 
-  // Top-level categories (parent_id null). For each parent, count includes descendants.
+  // Top-level categories (parent_id null). Count recursively includes all descendants.
   const allCats = (categoryRows.data ?? []).map((c) => ({
     id: c.id, slug: c.slug, name: c.name, parent_id: c.parent_id as string | null, sort_order: c.sort_order ?? 0,
   }));
+  const sumDescendants = (id: string, slug: string): number => {
+    let n = counts[slug] ?? 0;
+    for (const child of allCats.filter((c) => c.parent_id === id)) {
+      n += sumDescendants(child.id, child.slug);
+    }
+    return n;
+  };
   const topCats = allCats
     .filter((c) => !c.parent_id)
-    .map((p) => {
-      const childSlugs = allCats.filter((c) => c.parent_id === p.id).map((c) => c.slug);
-      const total = (counts[p.slug] ?? 0) + childSlugs.reduce((s, sl) => s + (counts[sl] ?? 0), 0);
-      return { slug: p.slug, name: p.name, productCount: total };
-    });
+    .map((p) => ({ slug: p.slug, name: p.name, productCount: sumDescendants(p.id, p.slug) }));
 
   return {
     trending: trending.data ?? [],
