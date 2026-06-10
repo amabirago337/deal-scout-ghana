@@ -30,6 +30,8 @@ const vendorSchema = z.object({
   name: z.string().min(1),
   location: z.string().min(1),
   region: z.string().max(100).nullable().optional(),
+  district: z.string().max(100).nullable().optional(),
+  landmark: z.string().max(300).nullable().optional(),
   phone: z.string().max(40).nullable().optional(),
   email: z.string().email().max(200).nullable().optional().or(z.literal("").transform(() => null)),
   map_url: z.string().url().max(2000).nullable().optional().or(z.literal("").transform(() => null)),
@@ -42,6 +44,9 @@ const regionSchema = z.object({
   name: z.string().min(1).max(100),
   slug: z.string().min(1).max(120).optional(),
 });
+const districtSchema = regionSchema;
+const citySchema = regionSchema;
+
 const priceSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
