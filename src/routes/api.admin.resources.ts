@@ -282,6 +282,14 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
+        if (resource === "districts" || resource === "cities") {
+          let query = sb.from(resource).select("*", { count: "exact" }).order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+
+
         if (resource === "scrape_targets") {
           const productId = url.searchParams.get("product_id");
           const vendorId = url.searchParams.get("vendor_id");
