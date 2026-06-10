@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
+import { slugify } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/products")({ component: ProductsAdmin });
 
