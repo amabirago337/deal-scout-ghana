@@ -288,6 +288,9 @@ export const Route = createFileRoute("/api/admin/resources")({
           const { data, count, error } = await query.range(offset, offset + limit - 1);
           if (error) return jsonResponse({ error: error.message }, 500);
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+
 
 
         if (resource === "scrape_targets") {
