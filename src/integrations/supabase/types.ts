@@ -106,6 +106,30 @@ export type Database = {
           },
         ]
       }
+      cities: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       click_events: {
         Row: {
           created_at: string
@@ -192,6 +216,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      districts: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       price_alerts: {
         Row: {
@@ -572,8 +620,10 @@ export type Database = {
         Row: {
           affiliate_tag: string | null
           created_at: string
+          district: string | null
           email: string | null
           id: string
+          landmark: string | null
           location: string
           logo_url: string | null
           map_url: string | null
@@ -586,8 +636,10 @@ export type Database = {
         Insert: {
           affiliate_tag?: string | null
           created_at?: string
+          district?: string | null
           email?: string | null
           id?: string
+          landmark?: string | null
           location: string
           logo_url?: string | null
           map_url?: string | null
@@ -600,8 +652,10 @@ export type Database = {
         Update: {
           affiliate_tag?: string | null
           created_at?: string
+          district?: string | null
           email?: string | null
           id?: string
+          landmark?: string | null
           location?: string
           logo_url?: string | null
           map_url?: string | null

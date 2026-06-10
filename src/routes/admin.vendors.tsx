@@ -16,26 +16,31 @@ export const Route = createFileRoute("/admin/vendors")({ component: VendorsAndBr
 
 type Vendor = {
   id: string; slug: string; name: string; location: string;
-  region: string | null; phone: string | null; email: string | null; map_url: string | null;
+  region: string | null; district: string | null; landmark: string | null;
+  phone: string | null; email: string | null; map_url: string | null;
   logo_url: string | null; trust_score: number; affiliate_tag: string | null;
 };
 
 type VendorFormState = {
   id?: string; slug: string; name: string; location: string;
-  region: string; phone: string; email: string; map_url: string;
+  region: string; district: string; landmark: string;
+  phone: string; email: string; map_url: string;
   logo_url: string; trust_score: number; affiliate_tag: string;
 };
 const blankVendor: VendorFormState = {
-  slug: "", name: "", location: "", region: "", phone: "", email: "", map_url: "",
+  slug: "", name: "", location: "", region: "", district: "", landmark: "",
+  phone: "", email: "", map_url: "",
   logo_url: "", trust_score: 70, affiliate_tag: "",
 };
 
 type Brand = { id: string; name: string; slug: string };
-type Region = { id: string; name: string; slug: string };
+type Lookup = { id: string; name: string; slug: string };
 type BrandFormState = { id?: string; name: string; slug: string };
 const blankBrand: BrandFormState = { name: "", slug: "" };
 
 const ADD_REGION_SENTINEL = "__add_region__";
+const ADD_DISTRICT_SENTINEL = "__add_district__";
+const ADD_CITY_SENTINEL = "__add_city__";
 
 function VendorsAndBrandsAdmin() {
   return (
@@ -52,6 +57,13 @@ function VendorsAndBrandsAdmin() {
   );
 }
 
+type QuickAddState = {
+  open: boolean;
+  resource: "regions" | "districts" | "cities" | null;
+  label: string;
+  value: string;
+};
+
 function VendorsSection() {
   const [rows, setRows] = useState<Vendor[]>([]);
   const [total, setTotal] = useState(0);
@@ -60,10 +72,11 @@ function VendorsSection() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<VendorFormState>(blankVendor);
   const [busy, setBusy] = useState(false);
-  const [regions, setRegions] = useState<Region[]>([]);
-  const [addRegionOpen, setAddRegionOpen] = useState(false);
-  const [newRegion, setNewRegion] = useState("");
-  const [addingRegion, setAddingRegion] = useState(false);
+  const [regions, setRegions] = useState<Lookup[]>([]);
+  const [districts, setDistricts] = useState<Lookup[]>([]);
+  const [cities, setCities] = useState<Lookup[]>([]);
+  const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, resource: null, label: "", value: "" });
+  const [addingQuick, setAddingQuick] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,45 +90,67 @@ function VendorsSection() {
     finally { setLoading(false); }
   }, [q]);
 
-  const loadRegions = useCallback(async () => {
+  const loadLookups = useCallback(async () => {
     try {
-      const r = await adminFetch<{ rows: Region[] }>(`/api/admin/resources?resource=regions&limit=500`);
-      setRegions(r.rows);
-    } catch (e) { console.warn("regions load failed", e); }
+      const [r, d, c] = await Promise.all([
+        adminFetch<{ rows: Lookup[] }>(`/api/admin/resources?resource=regions&limit=500`),
+        adminFetch<{ rows: Lookup[] }>(`/api/admin/resources?resource=districts&limit=500`),
+        adminFetch<{ rows: Lookup[] }>(`/api/admin/resources?resource=cities&limit=500`),
+      ]);
+      setRegions(r.rows); setDistricts(d.rows); setCities(c.rows);
+    } catch (e) { console.warn("lookups load failed", e); }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadRegions(); }, [loadRegions]);
+  useEffect(() => { void loadLookups(); }, [loadLookups]);
 
   const openNew = () => { setForm(blankVendor); setOpen(true); };
   const openEdit = (v: Vendor) => {
     setForm({
       id: v.id, slug: v.slug, name: v.name, location: v.location,
-      region: v.region ?? "", phone: v.phone ?? "", email: v.email ?? "", map_url: v.map_url ?? "",
+      region: v.region ?? "", district: v.district ?? "", landmark: v.landmark ?? "",
+      phone: v.phone ?? "", email: v.email ?? "", map_url: v.map_url ?? "",
       logo_url: v.logo_url ?? "", trust_score: v.trust_score, affiliate_tag: v.affiliate_tag ?? "",
     });
     setOpen(true);
   };
 
-  const onRegionChange = (v: string) => {
-    if (v === ADD_REGION_SENTINEL) { setNewRegion(""); setAddRegionOpen(true); return; }
-    setForm({ ...form, region: v });
+  const onSelectChange = (field: "region" | "district" | "location", value: string) => {
+    if (value === ADD_REGION_SENTINEL) {
+      setQuickAdd({ open: true, resource: "regions", label: "region", value: "" }); return;
+    }
+    if (value === ADD_DISTRICT_SENTINEL) {
+      setQuickAdd({ open: true, resource: "districts", label: "district", value: "" }); return;
+    }
+    if (value === ADD_CITY_SENTINEL) {
+      setQuickAdd({ open: true, resource: "cities", label: "city", value: "" }); return;
+    }
+    setForm((f) => ({ ...f, [field]: value }));
   };
 
-  const submitNewRegion = async () => {
-    const name = newRegion.trim();
-    if (!name) return;
-    setAddingRegion(true);
+  const submitQuickAdd = async () => {
+    const name = quickAdd.value.trim();
+    if (!name || !quickAdd.resource) return;
+    setAddingQuick(true);
     try {
-      const r = await adminFetch<{ row: Region }>("/api/admin/resources", {
+      const r = await adminFetch<{ row: Lookup }>("/api/admin/resources", {
         method: "POST",
-        body: JSON.stringify({ resource: "regions", action: "create", payload: { name } }),
+        body: JSON.stringify({ resource: quickAdd.resource, action: "create", payload: { name } }),
       });
-      setRegions((prev) => [...prev, r.row].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((f) => ({ ...f, region: r.row.name }));
-      setAddRegionOpen(false);
-      toast.success("Region added");
-    } catch (e) { toast.error((e as Error).message); } finally { setAddingRegion(false); }
+      const sorter = (a: Lookup, b: Lookup) => a.name.localeCompare(b.name);
+      if (quickAdd.resource === "regions") {
+        setRegions((p) => [...p, r.row].sort(sorter));
+        setForm((f) => ({ ...f, region: r.row.name }));
+      } else if (quickAdd.resource === "districts") {
+        setDistricts((p) => [...p, r.row].sort(sorter));
+        setForm((f) => ({ ...f, district: r.row.name }));
+      } else {
+        setCities((p) => [...p, r.row].sort(sorter));
+        setForm((f) => ({ ...f, location: r.row.name }));
+      }
+      setQuickAdd({ open: false, resource: null, label: "", value: "" });
+      toast.success(`${quickAdd.label.charAt(0).toUpperCase() + quickAdd.label.slice(1)} added`);
+    } catch (e) { toast.error((e as Error).message); } finally { setAddingQuick(false); }
   };
 
   const save = async () => {
@@ -125,6 +160,8 @@ function VendorsSection() {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(), name: form.name.trim(), location: form.location.trim(),
         region: form.region.trim() || null,
+        district: form.district.trim() || null,
+        landmark: form.landmark.trim() || null,
         phone: form.phone.trim() || null,
         email: form.email.trim() || null,
         map_url: form.map_url.trim() || null,
@@ -155,11 +192,15 @@ function VendorsSection() {
     } catch (e) { toast.error((e as Error).message); }
   };
 
-  const regionOptions = (() => {
-    const names = new Set(regions.map((r) => r.name));
-    if (form.region && !names.has(form.region)) names.add(form.region);
+  const mergedOptions = (list: Lookup[], current: string) => {
+    const names = new Set(list.map((r) => r.name));
+    if (current && !names.has(current)) names.add(current);
     return Array.from(names).sort((a, b) => a.localeCompare(b));
-  })();
+  };
+
+  const regionOptions = mergedOptions(regions, form.region);
+  const districtOptions = mergedOptions(districts, form.district);
+  const cityOptions = mergedOptions(cities, form.location);
 
   return (
     <div className="space-y-4">
@@ -185,7 +226,8 @@ function VendorsSection() {
               <TableRow>
                 <TableHead className="w-[60px]">Logo</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Location</TableHead>
+                <TableHead>City</TableHead>
+                <TableHead>District</TableHead>
                 <TableHead>Region</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Trust</TableHead>
@@ -194,9 +236,9 @@ function VendorsSection() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" /> Loading…</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" /> Loading…</TableCell></TableRow>
               ) : rows.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">No vendors</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">No vendors</TableCell></TableRow>
               ) : rows.map((v) => (
                 <TableRow key={v.id}>
                   <TableCell>
@@ -204,6 +246,7 @@ function VendorsSection() {
                   </TableCell>
                   <TableCell className="font-medium">{v.name}</TableCell>
                   <TableCell className="text-muted-foreground">{v.location}</TableCell>
+                  <TableCell className="text-muted-foreground">{v.district ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{v.region ?? "—"}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {v.phone || "—"}{v.email ? <><br />{v.email}</> : null}
@@ -226,9 +269,30 @@ function VendorsSection() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="jumia-gh" /></Field>
-            <Field label="City / Location"><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Accra" /></Field>
+            <Field label="City / Location">
+              <Select value={form.location || undefined} onValueChange={(v) => onSelectChange("location", v)}>
+                <SelectTrigger><SelectValue placeholder="Select a city…" /></SelectTrigger>
+                <SelectContent>
+                  {cityOptions.map((name) => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                  <SelectItem value={ADD_CITY_SENTINEL} className="text-primary">+ Add new city…</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="District">
+              <Select value={form.district || undefined} onValueChange={(v) => onSelectChange("district", v)}>
+                <SelectTrigger><SelectValue placeholder="Select a district…" /></SelectTrigger>
+                <SelectContent>
+                  {districtOptions.map((name) => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                  <SelectItem value={ADD_DISTRICT_SENTINEL} className="text-primary">+ Add new district…</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Region">
-              <Select value={form.region || undefined} onValueChange={onRegionChange}>
+              <Select value={form.region || undefined} onValueChange={(v) => onSelectChange("region", v)}>
                 <SelectTrigger><SelectValue placeholder="Select a region…" /></SelectTrigger>
                 <SelectContent>
                   {regionOptions.map((name) => (
@@ -237,6 +301,9 @@ function VendorsSection() {
                   <SelectItem value={ADD_REGION_SENTINEL} className="text-primary">+ Add new region…</SelectItem>
                 </SelectContent>
               </Select>
+            </Field>
+            <Field label="Closest landmark" className="sm:col-span-2">
+              <Input value={form.landmark} onChange={(e) => setForm({ ...form, landmark: e.target.value })} placeholder="e.g. Opposite Accra Mall" />
             </Field>
             <Field label="Phone"><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+233 24 000 0000" /></Field>
             <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="hello@vendor.com" /></Field>
@@ -255,20 +322,21 @@ function VendorsSection() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={addRegionOpen} onOpenChange={setAddRegionOpen}>
+      <Dialog open={quickAdd.open} onOpenChange={(o) => setQuickAdd((s) => ({ ...s, open: o }))}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Add a new region</DialogTitle></DialogHeader>
-          <Field label="Region name">
+          <DialogHeader><DialogTitle>Add a new {quickAdd.label}</DialogTitle></DialogHeader>
+          <Field label={`${quickAdd.label.charAt(0).toUpperCase() + quickAdd.label.slice(1)} name`}>
             <Input
-              autoFocus value={newRegion} onChange={(e) => setNewRegion(e.target.value)}
-              placeholder="e.g. Greater Accra"
-              onKeyDown={(e) => { if (e.key === "Enter") void submitNewRegion(); }}
+              autoFocus value={quickAdd.value}
+              onChange={(e) => setQuickAdd((s) => ({ ...s, value: e.target.value }))}
+              placeholder={quickAdd.resource === "regions" ? "e.g. Greater Accra" : quickAdd.resource === "districts" ? "e.g. Ayawaso West" : "e.g. Accra"}
+              onKeyDown={(e) => { if (e.key === "Enter") void submitQuickAdd(); }}
             />
           </Field>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setAddRegionOpen(false)} disabled={addingRegion}>Cancel</Button>
-            <Button onClick={submitNewRegion} disabled={addingRegion || !newRegion.trim()}>
-              {addingRegion && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add region
+            <Button variant="ghost" onClick={() => setQuickAdd({ open: false, resource: null, label: "", value: "" })} disabled={addingQuick}>Cancel</Button>
+            <Button onClick={submitQuickAdd} disabled={addingQuick || !quickAdd.value.trim()}>
+              {addingQuick && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add {quickAdd.label}
             </Button>
           </DialogFooter>
         </DialogContent>
