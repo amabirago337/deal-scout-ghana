@@ -121,6 +121,13 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("regions"), action: z.literal("create"), payload: regionSchema }),
   z.object({ resource: z.literal("regions"), action: z.literal("update"), payload: regionSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("regions"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("districts"), action: z.literal("create"), payload: districtSchema }),
+  z.object({ resource: z.literal("districts"), action: z.literal("update"), payload: districtSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("districts"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("cities"), action: z.literal("create"), payload: citySchema }),
+  z.object({ resource: z.literal("cities"), action: z.literal("update"), payload: citySchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("cities"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+
 ]);
 
 function slugify(name: string): string {
