@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
+import { slugify } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/vendors")({ component: VendorsAndBrandsAdmin });
 
@@ -267,8 +268,18 @@ function VendorsSection() {
         <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
           <DialogHeader><DialogTitle>{form.id ? "Edit vendor" : "New vendor"}</DialogTitle></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="jumia-gh" /></Field>
+            <Field label="Name">
+              <Input
+                value={form.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  const next: VendorFormState = { ...form, name };
+                  if (!form.id && !form.slug.trim()) next.slug = slugify(name);
+                  setForm(next);
+                }}
+              />
+            </Field>
+            <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="auto from name" /></Field>
             <Field label="City / Location">
               <Select value={form.location || undefined} onValueChange={(v) => onSelectChange("location", v)}>
                 <SelectTrigger><SelectValue placeholder="Select a city…" /></SelectTrigger>

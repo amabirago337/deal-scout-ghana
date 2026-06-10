@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { adminFetch } from "@/lib/admin-fetch";
+import { slugify } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/products")({ component: ProductsAdmin });
 
@@ -320,7 +321,17 @@ function ProductsAdmin() {
             <DialogTitle>{form.id ? "Edit product" : "New product"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Name">
+              <Input
+                value={form.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  const next: FormState = { ...form, name };
+                  if (!form.id && !form.slug.trim()) next.slug = slugify(name);
+                  setForm(next);
+                }}
+              />
+            </Field>
             <Field label="Brand">
               <Select value={form.brand || undefined} onValueChange={onBrandChange}>
                 <SelectTrigger><SelectValue placeholder="Select a brand…" /></SelectTrigger>
@@ -332,7 +343,7 @@ function ProductsAdmin() {
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="iphone-15-pro" /></Field>
+            <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="auto from name" /></Field>
             <Field label="Categories" className="sm:col-span-2">
               <div className="space-y-2">
                 {form.categories.length > 0 ? (
