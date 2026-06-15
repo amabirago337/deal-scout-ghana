@@ -149,7 +149,9 @@ function ProductsAdmin() {
       categories: cats,
       image_url: p.image_url ?? "", description: p.description ?? "",
       specs: specsObjectToRows(p.specs ?? {}),
+      axes: axesToDrafts(p.attribute_axes ?? null),
     });
+    void loadVariants(p.id);
     setOpen(true);
   };
 
