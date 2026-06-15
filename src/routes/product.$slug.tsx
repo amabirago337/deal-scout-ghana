@@ -254,7 +254,7 @@ export const Route = createFileRoute("/product/$slug")({
 });
 
 function ProductPage() {
-  const product = Route.useLoaderData();
+  const product = Route.useLoaderData() as ProductDetail;
   const searchParams = Route.useSearch();
   const navigate = Route.useNavigate();
   const attrs = (searchParams.attrs ?? {}) as Record<string, string>;
@@ -262,14 +262,14 @@ function ProductPage() {
   // Resolve the currently-selected variant from URL state. Falls back to default.
   const selectedVariant: Variant | null = useMemo(() => {
     if (product.variants.length === 0) return null;
-    return pickVariant(product.variants, attrs) ?? product.variants.find((v) => v.is_default) ?? product.variants[0];
+    return pickVariant(product.variants, attrs) ?? product.variants.find((v: Variant) => v.is_default) ?? product.variants[0];
   }, [product.variants, attrs]);
 
   // Scope offers to the selected variant. Products without variants behave as before.
   const scopedOffers: VendorOffer[] = useMemo(() => {
     if (product.variants.length === 0) return product.offers;
     if (!selectedVariant) return [];
-    return product.offers.filter((o) => o.variant_id === selectedVariant.id);
+    return product.offers.filter((o: VendorOffer) => o.variant_id === selectedVariant.id);
   }, [product.offers, product.variants.length, selectedVariant]);
 
   const inStockOffers = scopedOffers.filter((o) => o.in_stock);
@@ -281,15 +281,15 @@ function ProductPage() {
       : 0;
 
   const scopedHistory = useMemo(() => {
-    if (!selectedVariant) return product.history.filter((h) => h.variant_id === null);
-    return product.history.filter((h) => h.variant_id === selectedVariant.id);
+    if (!selectedVariant) return product.history.filter((h: { variant_id: string | null }) => h.variant_id === null);
+    return product.history.filter((h: { variant_id: string | null }) => h.variant_id === selectedVariant.id);
   }, [product.history, selectedVariant]);
 
   const heroImage = selectedVariant?.image_url ?? product.image_url;
 
   const setAttr = (slug: string, value: string) => {
     navigate({
-      search: (prev) => ({ ...prev, attrs: { ...(prev.attrs ?? {}), [slug]: value } }),
+      search: (prev: { attrs?: Record<string, string> }) => ({ ...prev, attrs: { ...(prev.attrs ?? {}), [slug]: value } }),
       replace: true,
     });
   };
