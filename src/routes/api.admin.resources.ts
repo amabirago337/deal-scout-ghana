@@ -309,6 +309,20 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
+        if (resource === "variants") {
+          const productId = url.searchParams.get("product_id");
+          // sb.from('variants') — types regenerate post-migration; cast for now.
+          let query = (sb.from("variants" as never) as never as ReturnType<typeof sb.from>)
+            .select("*", { count: "exact" })
+            .order("created_at", { ascending: true });
+          if (productId) query = query.eq("product_id", productId);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+
+
 
 
 
