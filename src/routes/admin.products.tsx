@@ -106,6 +106,60 @@ function ProductsAdmin() {
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [variantsBusy, setVariantsBusy] = useState(false);
+
+  const loadVariants = useCallback(async (productId: string) => {
+    setVariants([]);
+    try {
+      const r = await adminFetch<{ rows: Variant[] }>(
+        `/api/admin/resources?resource=variants&product_id=${productId}&limit=500`
+      );
+      setVariants(r.rows ?? []);
+    } catch (e) { console.warn("variants load failed", e); }
+  }, []);
+
+  const regenerateVariants = async () => {
+    if (!form.id) return;
+    setVariantsBusy(true);
+    try {
+      const r = await adminFetch<{ created: number; skipped: number }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "variants", action: "regenerate", payload: { product_id: form.id } }),
+      });
+      toast.success(`Generated ${r.created} variant${r.created === 1 ? "" : "s"} (${r.skipped} already existed)`);
+      await loadVariants(form.id);
+    } catch (e) { toast.error((e as Error).message); } finally { setVariantsBusy(false); }
+  };
+
+  const deleteVariant = async (id: string) => {
+    if (!confirm("Delete this variant?")) return;
+    try {
+      await adminFetch("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "variants", action: "delete", payload: { id } }),
+      });
+      if (form.id) await loadVariants(form.id);
+    } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const setVariantDefault = async (id: string) => {
+    if (!form.id) return;
+    try {
+      // Clear current defaults then set this one.
+      for (const v of variants.filter((x) => x.is_default && x.id !== id)) {
+        await adminFetch("/api/admin/resources", {
+          method: "POST",
+          body: JSON.stringify({ resource: "variants", action: "update", payload: { id: v.id, product_id: form.id, is_default: false } }),
+        });
+      }
+      await adminFetch("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "variants", action: "update", payload: { id, product_id: form.id, is_default: true } }),
+      });
+      await loadVariants(form.id);
+    } catch (e) { toast.error((e as Error).message); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
