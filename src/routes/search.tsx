@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Search as SearchIcon, SlidersHorizontal, X, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { searchProducts, type SearchResults, type SearchParams } from "@/lib/api.server";
+import { searchProducts, type SearchResults, type SearchParams, type AttrFacet } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,24 +170,27 @@ function SearchPage() {
         </form>
         {(activeFilters.length > 0 || detectedHints.length > 0) ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {detectedHints.map(([slug, value]) => (
-              <Badge
-                key={`hint-${slug}`}
-                variant="outline"
-                className="gap-1 border-primary/30 bg-primary/5 text-primary"
-                title="Detected from your search"
-              >
-                <Sparkles className="h-3 w-3" />
-                {labelForAxis(slug)}: {value}
-                <button
-                  type="button"
-                  onClick={() => setAttr(slug, value)}
-                  className="ml-1 text-[10px] underline-offset-2 hover:underline"
+            {detectedHints.map(([slug, value]) => {
+              const v = String(value);
+              return (
+                <Badge
+                  key={`hint-${slug}`}
+                  variant="outline"
+                  className="gap-1 border-primary/30 bg-primary/5 text-primary"
+                  title="Detected from your search"
                 >
-                  pin
-                </button>
-              </Badge>
-            ))}
+                  <Sparkles className="h-3 w-3" />
+                  {labelForAxis(slug)}: {v}
+                  <button
+                    type="button"
+                    onClick={() => setAttr(slug, v)}
+                    className="ml-1 text-[10px] underline-offset-2 hover:underline"
+                  >
+                    pin
+                  </button>
+                </Badge>
+              );
+            })}
             {activeFilters.map((f) => (
               <Badge
                 key={f.key}
@@ -236,10 +239,10 @@ function SearchPage() {
             </FilterGroup>
 
             {/* Dynamic attribute filters — populated from variants in the current result set */}
-            {(data.attrFacets ?? []).map((facet) => (
+            {(data.attrFacets ?? []).map((facet: AttrFacet) => (
               <FilterGroup key={facet.slug} title={labelForAxis(facet.slug)}>
                 <div className="flex flex-wrap gap-1.5">
-                  {facet.values.map((v) => {
+                  {facet.values.map((v: { value: string; count: number }) => {
                     const active = attrs[facet.slug] === v.value;
                     return (
                       <FilterChip
