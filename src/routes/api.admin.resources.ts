@@ -66,6 +66,7 @@ const priceSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
   vendor_id: z.string().uuid(),
+  variant_id: z.string().uuid().nullable().optional(),
   price_ghs: z.number().positive(),
   product_url: z.string().url(),
   in_stock: z.boolean().default(true),
