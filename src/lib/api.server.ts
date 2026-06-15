@@ -3,6 +3,8 @@
 // blocks it from the client bundle.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { ProductCardData } from "@/components/product-card";
+import { parseQuery } from "@/lib/query-parser";
+import { variantMatches, pickVariant, type Variant } from "@/lib/variants";
 
 export type Category = string;
 
@@ -14,6 +16,13 @@ export type SearchParams = {
   min: number;
   max: number;
   sort: "relevance" | "price_asc" | "price_desc" | "discount";
+  /** Variant attribute filters: { condition: "Used", storage: "256GB" }. */
+  attrs?: Record<string, string>;
+};
+
+export type AttrFacet = {
+  slug: string;
+  values: { value: string; count: number }[];
 };
 
 export type SearchResults = {
@@ -23,6 +32,10 @@ export type SearchResults = {
   locations: { location: string; count: number }[];
   priceMin: number;
   priceMax: number;
+  /** Variant facets aggregated across products in the result set. */
+  attrFacets: AttrFacet[];
+  /** Filters detected from the user's free-text query (after parsing). */
+  detectedAttrs: Record<string, string>;
 };
 
 /**
@@ -32,7 +45,14 @@ export type SearchResults = {
 export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   const sb = supabaseAdmin;
 
-  const term = q.q.trim();
+  // 0. Parse free-text for attribute hints, merge with explicit attrs.
+  const rawTerm = (q.q ?? "").trim();
+  const parsed = parseQuery(rawTerm);
+  const attrFilters: Record<string, string> = { ...(q.attrs ?? {}) };
+  for (const [k, v] of Object.entries(parsed.attributes)) {
+    if (!attrFilters[k]) attrFilters[k] = v;
+  }
+  const term = parsed.cleaned;
   const brandFilter = q.brand || undefined;
 
   // Resolve descendant slugs for the selected category (parent + all children).
@@ -46,8 +66,7 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
     categorySlugs = descendantSlugs(list, q.category);
   }
 
-  // 1. Trigram-ranked candidate IDs — RPC only supports a single slug, so when we
-  // have multiple descendant slugs we skip the SQL category filter and post-filter below.
+  // 1. Trigram-ranked candidate IDs.
   const { data: ranked, error: rpcErr } = await sb.rpc("search_products", {
     q: term,
     category_filter: categorySlugs && categorySlugs.length === 1 ? categorySlugs[0] : undefined,
@@ -57,52 +76,82 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
 
   if (rpcErr) {
     console.error("search_products RPC failed:", rpcErr);
-    return { products: [], total: 0, brands: [], locations: [], priceMin: 0, priceMax: 0 };
+    return emptyResults(parsed.attributes);
   }
 
   type RankRow = { id: string; score: number };
   const rankRows = (ranked ?? []) as RankRow[];
   const ids = rankRows.map((r) => r.id);
   if (ids.length === 0) {
-    return { products: [], total: 0, brands: [], locations: [], priceMin: 0, priceMax: 0 };
+    return emptyResults(parsed.attributes);
   }
 
   const scoreById = new Map<string, number>();
   rankRows.forEach((r) => scoreById.set(r.id, Number(r.score)));
 
-  // 2. Fetch full product rows and prices/deal scores
-  const [productsRes, pricesRes, dealsRes] = await Promise.all([
-    sb.from("products").select("id, slug, name, brand, image_url, category, categories").in("id", ids),
-    sb.from("prices").select("product_id, price_ghs, in_stock, vendors!inner(location)").in("product_id", ids),
+  // 2. Fetch products, variants, prices, and deals in parallel.
+  const [productsRes, variantsRes, pricesRes, dealsRes] = await Promise.all([
+    sb.from("products").select("id, slug, name, brand, image_url, category, categories, attribute_axes").in("id", ids),
+    sb.from("variants").select("id, product_id, sku, attributes, image_url, is_default").in("product_id", ids),
+    sb.from("prices").select("product_id, variant_id, price_ghs, in_stock, vendors!inner(location)").in("product_id", ids),
     sb.from("deal_scores").select("product_id, avg_30d, discount_pct").in("product_id", ids),
   ]);
 
-  let products = productsRes.data ?? [];
+  type ProductRow = {
+    id: string;
+    slug: string;
+    name: string;
+    brand: string;
+    image_url: string | null;
+    category: string;
+    categories: string[] | null;
+    attribute_axes: unknown;
+  };
+  let products = (productsRes.data ?? []) as ProductRow[];
 
-  // Post-filter by descendant slug set when filter resolved to multiple slugs.
+  // Category descendant post-filter when multiple slugs are allowed.
   if (categorySlugs && categorySlugs.length > 1) {
     const allowed = new Set(categorySlugs);
     products = products.filter((p) => {
-      const arr = (p as { categories?: string[] | null }).categories ?? [];
+      const arr = p.categories ?? [];
       return allowed.has(p.category) || arr.some((s) => allowed.has(s));
     });
   }
 
+  const variantsByProduct = new Map<string, Variant[]>();
+  for (const v of (variantsRes.data ?? []) as Variant[]) {
+    const arr = variantsByProduct.get(v.product_id) ?? [];
+    arr.push({
+      ...v,
+      attributes: (v.attributes ?? {}) as Record<string, string>,
+    });
+    variantsByProduct.set(v.product_id, arr);
+  }
+
   type PR = {
     product_id: string;
+    variant_id: string | null;
     price_ghs: number | string;
     in_stock: boolean;
     vendors: { location: string } | null;
   };
-  const rows = (pricesRes.data ?? []) as PR[];
+  const priceRows = (pricesRes.data ?? []) as PR[];
 
-  const agg = new Map<string, { best: number; count: number; locations: Set<string> }>();
-  for (const r of rows) {
+  // Group prices by product → variant_id (or "__none__" for variant-less prices).
+  type PriceAgg = { best: number; count: number; locations: Set<string> };
+  const pricesByProductVariant = new Map<string, Map<string, PriceAgg>>();
+  for (const r of priceRows) {
+    const key = r.variant_id ?? "__none__";
+    let perProduct = pricesByProductVariant.get(r.product_id);
+    if (!perProduct) {
+      perProduct = new Map();
+      pricesByProductVariant.set(r.product_id, perProduct);
+    }
+    const cur = perProduct.get(key);
     const price = Number(r.price_ghs);
     const loc = r.vendors?.location ?? "";
-    const cur = agg.get(r.product_id);
     if (!cur) {
-      agg.set(r.product_id, { best: price, count: 1, locations: new Set([loc]) });
+      perProduct.set(key, { best: price, count: 1, locations: new Set([loc]) });
     } else {
       cur.count += 1;
       cur.locations.add(loc);
@@ -115,66 +164,136 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
     dealMap.set(d.product_id, { avg_30d: Number(d.avg_30d), discount_pct: Number(d.discount_pct) });
   });
 
-  // 3. Facets
-  const brandCounts = new Map<string, number>();
-  let priceMin = Infinity;
-  let priceMax = -Infinity;
-  for (const p of products) {
-    const a = agg.get(p.id);
-    if (!a) continue;
-    brandCounts.set(p.brand, (brandCounts.get(p.brand) ?? 0) + 1);
-    if (a.best < priceMin) priceMin = a.best;
-    if (a.best > priceMax) priceMax = a.best;
-  }
-  const locationCounts = new Map<string, number>();
-  for (const r of rows) {
-    const loc = r.vendors?.location;
-    if (loc) locationCounts.set(loc, (locationCounts.get(loc) ?? 0) + 1);
-  }
-
-  // 4. Filters
+  // 3. Per-product, derive matching variants given attr filters,
+  // aggregate best price across them, detect ambiguity.
   const minP = q.min > 0 ? q.min : 0;
   const maxP = q.max > 0 ? q.max : Infinity;
   const wantLocation = q.location;
 
-  const filtered = products.filter((p) => {
-    const a = agg.get(p.id);
-    if (!a) return false;
-    if (a.best < minP || a.best > maxP) return false;
-    if (wantLocation && !a.locations.has(wantLocation)) return false;
-    return true;
-  });
+  type Card = ProductCardData & { _id: string };
+  const cards: Card[] = [];
+  const brandCounts = new Map<string, number>();
+  const locationCounts = new Map<string, number>();
+  const facetAcc: Record<string, Map<string, number>> = {};
+  let priceMin = Infinity;
+  let priceMax = -Infinity;
 
-  // 5. Cards + sort
-  const cards: ProductCardData[] = filtered.map((p) => {
-    const a = agg.get(p.id)!;
+  for (const p of products) {
+    const allVariants = variantsByProduct.get(p.id) ?? [];
+    const perVariantPrices = pricesByProductVariant.get(p.id);
+    if (!perVariantPrices || perVariantPrices.size === 0) continue;
+
+    // Variants that survive the attribute filter. When the product has no variants,
+    // treat its variant-less prices (__none__ key) as a single implicit variant.
+    let matchingVariants: Variant[] = allVariants.filter((v) => variantMatches(v, attrFilters));
+
+    // Facet accumulation uses all variants (irrespective of current filter), so the
+    // sidebar shows all options the user could pick.
+    for (const v of allVariants) {
+      for (const [slug, value] of Object.entries(v.attributes ?? {})) {
+        if (!value) continue;
+        const m = facetAcc[slug] ?? new Map<string, number>();
+        m.set(value, (m.get(value) ?? 0) + 1);
+        facetAcc[slug] = m;
+      }
+    }
+
+    // Drop products whose variants don't match the requested attrs.
+    if (allVariants.length > 0 && Object.keys(attrFilters).length > 0 && matchingVariants.length === 0) {
+      continue;
+    }
+
+    // Compute best matching price across the matching variants (or variantless).
+    let best = Infinity;
+    let count = 0;
+    const locs = new Set<string>();
+    if (allVariants.length === 0) {
+      // Product has no variants: use variantless prices.
+      const agg = perVariantPrices.get("__none__");
+      if (!agg) continue;
+      best = agg.best;
+      count = agg.count;
+      agg.locations.forEach((l) => locs.add(l));
+    } else {
+      const considered = matchingVariants.length > 0 ? matchingVariants : allVariants;
+      for (const v of considered) {
+        const agg = perVariantPrices.get(v.id);
+        if (!agg) continue;
+        if (agg.best < best) best = agg.best;
+        count += agg.count;
+        agg.locations.forEach((l) => locs.add(l));
+      }
+      if (count === 0) continue;
+    }
+
+    if (best < minP || best > maxP) continue;
+    if (wantLocation && !locs.has(wantLocation)) continue;
+
+    brandCounts.set(p.brand, (brandCounts.get(p.brand) ?? 0) + 1);
+    if (best < priceMin) priceMin = best;
+    if (best > priceMax) priceMax = best;
+    for (const l of locs) locationCounts.set(l, (locationCounts.get(l) ?? 0) + 1);
+
+    // Ambiguity: when matching variants span multiple values on an axis the user
+    // didn't pin, the card should show a choice prompt.
+    const pickedVariant = pickVariant(allVariants, attrFilters);
+    const ambiguousAxes: Array<{ slug: string; values: string[] }> = [];
+    if (matchingVariants.length > 1) {
+      const valuesByAxis: Record<string, Set<string>> = {};
+      for (const v of matchingVariants) {
+        for (const [slug, value] of Object.entries(v.attributes ?? {})) {
+          if (attrFilters[slug]) continue; // user already picked this axis
+          (valuesByAxis[slug] ??= new Set()).add(value);
+        }
+      }
+      for (const [slug, set] of Object.entries(valuesByAxis)) {
+        if (set.size > 1) ambiguousAxes.push({ slug, values: Array.from(set).sort() });
+      }
+    }
+
     const d = dealMap.get(p.id);
-    return {
+    cards.push({
+      _id: p.id,
       slug: p.slug,
       name: p.name,
       brand: p.brand,
-      image_url: p.image_url,
-      best_price: a.best,
+      image_url: pickedVariant?.image_url ?? p.image_url,
+      best_price: best,
       avg_30d: d?.avg_30d ?? null,
       discount_pct: d?.discount_pct ?? null,
-      vendor_count: a.count,
-    };
-  });
+      vendor_count: count,
+      variant_label: pickedVariant
+        ? Object.entries(pickedVariant.attributes ?? {}).map(([, v]) => v).filter(Boolean).join(" · ")
+        : undefined,
+      ambiguous_axes: ambiguousAxes.length > 0 ? ambiguousAxes : undefined,
+    });
+  }
 
+  // Sorting
   if (q.sort === "price_asc") cards.sort((a, b) => (a.best_price ?? 0) - (b.best_price ?? 0));
   else if (q.sort === "price_desc") cards.sort((a, b) => (b.best_price ?? 0) - (a.best_price ?? 0));
   else if (q.sort === "discount") cards.sort((a, b) => (b.discount_pct ?? 0) - (a.discount_pct ?? 0));
   else {
-    // relevance: preserve trigram ranking from the RPC
-    cards.sort((a, b) => {
-      const sa = scoreById.get(products.find((p) => p.slug === a.slug)?.id ?? "") ?? 0;
-      const sb2 = scoreById.get(products.find((p) => p.slug === b.slug)?.id ?? "") ?? 0;
-      return sb2 - sa;
-    });
+    cards.sort((a, b) => (scoreById.get(b._id) ?? 0) - (scoreById.get(a._id) ?? 0));
   }
 
+  const attrFacets: AttrFacet[] = Object.entries(facetAcc)
+    .map(([slug, m]) => ({
+      slug,
+      values: Array.from(m.entries())
+        .map(([value, count]) => ({ value, count }))
+        .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)),
+    }))
+    .sort((a, b) => a.slug.localeCompare(b.slug));
+
+  // Strip internal _id before returning
+  const cleanCards = cards.slice(0, 60).map(({ _id, ...rest }) => {
+    void _id;
+    return rest;
+  });
+
   return {
-    products: cards.slice(0, 60),
+    products: cleanCards,
     total: cards.length,
     brands: Array.from(brandCounts.entries())
       .map(([brand, count]) => ({ brand, count }))
@@ -183,6 +302,21 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
     locations: Array.from(locationCounts.entries()).map(([location, count]) => ({ location, count })),
     priceMin: priceMin === Infinity ? 0 : Math.floor(priceMin),
     priceMax: priceMax === -Infinity ? 0 : Math.ceil(priceMax),
+    attrFacets,
+    detectedAttrs: parsed.attributes,
+  };
+}
+
+function emptyResults(detected: Record<string, string>): SearchResults {
+  return {
+    products: [],
+    total: 0,
+    brands: [],
+    locations: [],
+    priceMin: 0,
+    priceMax: 0,
+    attrFacets: [],
+    detectedAttrs: detected,
   };
 }
 

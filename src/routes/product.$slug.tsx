@@ -1,8 +1,10 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
+import { z } from "zod";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
@@ -13,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
+import { variantMatches, pickVariant, type Axis, type Variant } from "@/lib/variants";
 
 type VendorOffer = {
   vendor_id: string;
@@ -25,6 +28,7 @@ type VendorOffer = {
   product_url: string;
   in_stock: boolean;
   last_updated: string;
+  variant_id: string | null;
 };
 
 
@@ -45,8 +49,10 @@ type ProductDetail = {
   description: string | null;
   image_url: string | null;
   specs: Record<string, string>;
+  attribute_axes: Axis[];
+  variants: Variant[];
   offers: VendorOffer[];
-  history: { date: string; price: number }[];
+  history: { date: string; price: number; variant_id: string | null }[];
   deal: DealInfo | null;
 };
 
@@ -64,34 +70,46 @@ const getProductDetail = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!product) return null;
 
-    const [pricesRes, historyRes, dealRes] = await Promise.all([
+    // The `variants` table was added in a later migration; types may lag.
+    const sbAny = sb as unknown as { from: (t: string) => any };
+    const [pricesRes, historyRes, dealRes, variantsRes] = await Promise.all([
       sb
         .from("prices")
-        .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
+        .select("vendor_id, variant_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
         .eq("product_id", product.id)
         .order("price_ghs", { ascending: true }),
       sb
         .from("price_history")
-        .select("price_ghs, recorded_at")
+        .select("price_ghs, recorded_at, variant_id")
         .eq("product_id", product.id)
         .gte("recorded_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
         .order("recorded_at", { ascending: true }),
       sb.from("deal_scores").select("*").eq("product_id", product.id).maybeSingle(),
+      sbAny.from("variants").select("id, product_id, sku, attributes, image_url, is_default").eq("product_id", product.id),
     ]);
 
-    const byDay = new Map<string, number>();
-    (historyRes.data ?? []).forEach((h: { price_ghs: number | string; recorded_at: string }) => {
-      const day = new Date(h.recorded_at).toISOString().slice(0, 10);
-      const price = Number(h.price_ghs);
-      const cur = byDay.get(day);
-      if (cur === undefined || price < cur) byDay.set(day, price);
-    });
-    const historySeries = Array.from(byDay.entries())
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([date, price]) => ({ date, price }));
+    type HistoryRow = { price_ghs: number | string; recorded_at: string; variant_id: string | null };
+    const historySeries: { date: string; price: number; variant_id: string | null }[] = [];
+    {
+      // Index by (variant_id, day) so the client can scope the chart to a variant.
+      const byKey = new Map<string, number>();
+      ((historyRes.data ?? []) as HistoryRow[]).forEach((h) => {
+        const day = new Date(h.recorded_at).toISOString().slice(0, 10);
+        const key = `${h.variant_id ?? "_"}::${day}`;
+        const price = Number(h.price_ghs);
+        const cur = byKey.get(key);
+        if (cur === undefined || price < cur) byKey.set(key, price);
+      });
+      for (const [key, price] of byKey.entries()) {
+        const [vid, date] = key.split("::");
+        historySeries.push({ date, price, variant_id: vid === "_" ? null : vid });
+      }
+      historySeries.sort((a, b) => (a.date < b.date ? -1 : 1));
+    }
 
     type PriceRow = {
       vendor_id: string;
+      variant_id: string | null;
       price_ghs: number | string;
       product_url: string;
       in_stock: boolean;
@@ -112,6 +130,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         product_url: p.product_url,
         in_stock: p.in_stock,
         last_updated: p.last_updated,
+        variant_id: p.variant_id ?? null,
       }));
 
     const deal: DealInfo | null = dealRes.data
@@ -124,6 +143,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         }
       : null;
 
+    const productAny = product as unknown as { attribute_axes?: Axis[] | null };
     const result: ProductDetail = {
       id: product.id,
       slug: product.slug,
@@ -135,6 +155,11 @@ const getProductDetail = createServerFn({ method: "GET" })
       specs: Object.fromEntries(
         Object.entries((product.specs as Record<string, unknown>) ?? {}).map(([k, v]) => [k, String(v)])
       ),
+      attribute_axes: (productAny.attribute_axes ?? []) as Axis[],
+      variants: ((variantsRes.data ?? []) as Variant[]).map((v) => ({
+        ...v,
+        attributes: (v.attributes ?? {}) as Record<string, string>,
+      })),
       offers,
       history: historySeries,
       deal,
@@ -142,8 +167,13 @@ const getProductDetail = createServerFn({ method: "GET" })
     return result;
   });
 
+const productSearchSchema = z.object({
+  attrs: fallback(z.record(z.string(), z.string()), {}).default({}),
+});
+
 export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
+  validateSearch: zodValidator(productSearchSchema),
   loader: async ({ params }) => {
     const data = await getProductDetail({ data: params.slug });
     if (!data) throw notFound();
@@ -224,16 +254,45 @@ export const Route = createFileRoute("/product/$slug")({
 });
 
 function ProductPage() {
-  const product = Route.useLoaderData();
-  // Prefer the cheapest in-stock vendor for the "Best deal" hero.
-  // Fall back to overall cheapest if everything is out of stock.
-  const inStockOffers = product.offers.filter((o: typeof product.offers[number]) => o.in_stock);
-  const bestOffer = inStockOffers[0] ?? product.offers[0];
-  const priciestOffer = product.offers[product.offers.length - 1];
+  const product = Route.useLoaderData() as ProductDetail;
+  const searchParams = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const attrs = (searchParams.attrs ?? {}) as Record<string, string>;
+
+  // Resolve the currently-selected variant from URL state. Falls back to default.
+  const selectedVariant: Variant | null = useMemo(() => {
+    if (product.variants.length === 0) return null;
+    return pickVariant(product.variants, attrs) ?? product.variants.find((v: Variant) => v.is_default) ?? product.variants[0];
+  }, [product.variants, attrs]);
+
+  // Scope offers to the selected variant. Products without variants behave as before.
+  const scopedOffers: VendorOffer[] = useMemo(() => {
+    if (product.variants.length === 0) return product.offers;
+    if (!selectedVariant) return [];
+    return product.offers.filter((o: VendorOffer) => o.variant_id === selectedVariant.id);
+  }, [product.offers, product.variants.length, selectedVariant]);
+
+  const inStockOffers = scopedOffers.filter((o) => o.in_stock);
+  const bestOffer = inStockOffers[0] ?? scopedOffers[0];
+  const priciestOffer = scopedOffers[scopedOffers.length - 1];
   const spread =
     bestOffer && priciestOffer && priciestOffer.price_ghs > bestOffer.price_ghs
       ? priciestOffer.price_ghs - bestOffer.price_ghs
       : 0;
+
+  const scopedHistory = useMemo(() => {
+    if (!selectedVariant) return product.history.filter((h: { variant_id: string | null }) => h.variant_id === null);
+    return product.history.filter((h: { variant_id: string | null }) => h.variant_id === selectedVariant.id);
+  }, [product.history, selectedVariant]);
+
+  const heroImage = selectedVariant?.image_url ?? product.image_url;
+
+  const setAttr = (slug: string, value: string) => {
+    navigate({
+      search: (prev: { attrs?: Record<string, string> }) => ({ ...prev, attrs: { ...(prev.attrs ?? {}), [slug]: value } }),
+      replace: true,
+    });
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
@@ -251,9 +310,9 @@ function ProductPage() {
         <div>
           <div className="overflow-hidden rounded-2xl border border-border bg-surface">
             <div className="aspect-square w-full">
-              {product.image_url ? (
+              {heroImage ? (
                 <img
-                  src={product.image_url}
+                  src={heroImage}
                   alt={product.name}
                   className="h-full w-full object-cover"
                   loading="eager"
@@ -276,6 +335,16 @@ function ProductPage() {
           <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl">{product.name}</h1>
           {product.description ? (
             <p className="mt-3 text-sm text-muted-foreground">{product.description}</p>
+          ) : null}
+
+          {product.variants.length > 0 ? (
+            <VariantPicker
+              axes={product.attribute_axes}
+              variants={product.variants}
+              attrs={attrs}
+              selected={selectedVariant}
+              onPick={setAttr}
+            />
           ) : null}
 
           {bestOffer ? (
@@ -343,7 +412,8 @@ function ProductPage() {
           <div>
             <h2 className="text-xl font-semibold">Vendor comparison</h2>
             <p className="text-sm text-muted-foreground">
-              {product.offers.length} {product.offers.length === 1 ? "vendor" : "vendors"} · sorted by price
+              {scopedOffers.length} {scopedOffers.length === 1 ? "vendor" : "vendors"} · sorted by price
+              {selectedVariant ? ` · ${Object.values(selectedVariant.attributes).join(" · ")}` : ""}
             </p>
           </div>
         </div>
@@ -359,7 +429,7 @@ function ProductPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {product.offers.map((offer: VendorOffer) => {
+              {scopedOffers.map((offer: VendorOffer) => {
                 const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
                 return (
                   <TableRow
@@ -445,10 +515,10 @@ function ProductPage() {
                   </TableRow>
                 );
               })}
-              {product.offers.length === 0 ? (
+              {scopedOffers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                    No vendor listings yet.
+                    No vendor listings for this variant yet.
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -473,8 +543,8 @@ function ProductPage() {
           ) : null}
         </div>
         <Card className="p-4 sm:p-6">
-          {product.history.length > 1 ? (
-            <PriceHistoryChart data={product.history} avg={product.deal?.avg_30d} />
+          {scopedHistory.length > 1 ? (
+            <PriceHistoryChart data={scopedHistory.map((h) => ({ date: h.date, price: h.price }))} avg={product.deal?.avg_30d} />
           ) : (
             <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
               Not enough price history yet — check back soon.
@@ -513,6 +583,89 @@ function ProductPage() {
     </div>
   );
 }
+
+const AXIS_LABEL_FALLBACK: Record<string, string> = {
+  condition: "Condition",
+  storage: "Storage",
+  color: "Color",
+  size: "Size",
+};
+
+function VariantPicker({
+  axes,
+  variants,
+  attrs,
+  selected,
+  onPick,
+}: {
+  axes: Axis[];
+  variants: Variant[];
+  attrs: Record<string, string>;
+  selected: Variant | null;
+  onPick: (slug: string, value: string) => void;
+}) {
+  // Derive axes from variants when product.attribute_axes is empty (back-compat).
+  const effectiveAxes: Axis[] = useMemo(() => {
+    if (axes && axes.length > 0) return axes;
+    const map = new Map<string, Set<string>>();
+    for (const v of variants) {
+      for (const [k, val] of Object.entries(v.attributes ?? {})) {
+        if (!map.has(k)) map.set(k, new Set());
+        map.get(k)!.add(val);
+      }
+    }
+    return Array.from(map.entries()).map(([slug, set]) => ({
+      slug,
+      name: AXIS_LABEL_FALLBACK[slug] ?? slug,
+      values: Array.from(set),
+    }));
+  }, [axes, variants]);
+
+  if (effectiveAxes.length === 0) return null;
+
+  return (
+    <div className="mt-5 space-y-3 rounded-xl border border-border bg-surface/60 p-4">
+      {effectiveAxes.map((axis) => {
+        const current = attrs[axis.slug] ?? selected?.attributes[axis.slug];
+        return (
+          <div key={axis.slug}>
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {axis.name}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {axis.values.map((value) => {
+                const active = current === value;
+                // Disable values that have no variant matching the other current attrs.
+                const hypothetical = { ...attrs, [axis.slug]: value };
+                const available = variants.some((v) => variantMatches(v, hypothetical));
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={!available && !active}
+                    onClick={() => onPick(axis.slug, value)}
+                    className={cn(
+                      "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
+                      active
+                        ? "border-primary bg-primary/15 text-primary"
+                        : available
+                        ? "border-border bg-surface hover:border-primary/40 hover:text-foreground"
+                        : "cursor-not-allowed border-dashed border-border/60 text-muted-foreground/50"
+                    )}
+                  >
+                    {value}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+
 
 function DealBadge({ label }: { label: "great_deal" | "fair" | "overpriced" }) {
   if (label === "great_deal") {

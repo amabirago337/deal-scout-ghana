@@ -26,12 +26,23 @@ type Product = {
   image_url: string | null;
   description: string | null;
   specs: Record<string, unknown>;
+  attribute_axes?: Axis[] | null;
   created_at: string;
 };
 
 type Brand = { id: string; name: string; slug: string };
 type Category = { id: string; name: string; slug: string; sort_order: number; parent_id: string | null };
 type SpecRow = { key: string; value: string };
+type Axis = { slug: string; name: string; values: string[] };
+type AxisDraft = { slug: string; name: string; valuesText: string };
+type Variant = {
+  id: string;
+  product_id: string;
+  sku: string;
+  attributes: Record<string, string>;
+  image_url: string | null;
+  is_default: boolean;
+};
 
 type FormState = {
   id?: string;
@@ -42,9 +53,10 @@ type FormState = {
   image_url: string;
   description: string;
   specs: SpecRow[];
+  axes: AxisDraft[];
 };
 
-const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [] };
+const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [], axes: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
 const ADD_CATEGORY_SENTINEL = "__add_category__";
 
@@ -65,6 +77,19 @@ function rowsToSpecsObject(rows: SpecRow[]): Record<string, unknown> {
   return out;
 }
 
+function axesToDrafts(axes: Axis[] | null | undefined): AxisDraft[] {
+  return (axes ?? []).map((a) => ({ slug: a.slug, name: a.name, valuesText: a.values.join(", ") }));
+}
+function draftsToAxes(drafts: AxisDraft[]): Axis[] {
+  return drafts
+    .map((d) => ({
+      slug: d.slug.trim().toLowerCase(),
+      name: d.name.trim(),
+      values: d.valuesText.split(",").map((v) => v.trim()).filter(Boolean),
+    }))
+    .filter((a) => a.slug && a.name && a.values.length > 0);
+}
+
 function ProductsAdmin() {
   const [rows, setRows] = useState<Product[]>([]);
   const [total, setTotal] = useState(0);
@@ -81,6 +106,60 @@ function ProductsAdmin() {
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [variantsBusy, setVariantsBusy] = useState(false);
+
+  const loadVariants = useCallback(async (productId: string) => {
+    setVariants([]);
+    try {
+      const r = await adminFetch<{ rows: Variant[] }>(
+        `/api/admin/resources?resource=variants&product_id=${productId}&limit=500`
+      );
+      setVariants(r.rows ?? []);
+    } catch (e) { console.warn("variants load failed", e); }
+  }, []);
+
+  const regenerateVariants = async () => {
+    if (!form.id) return;
+    setVariantsBusy(true);
+    try {
+      const r = await adminFetch<{ created: number; skipped: number }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "variants", action: "regenerate", payload: { product_id: form.id } }),
+      });
+      toast.success(`Generated ${r.created} variant${r.created === 1 ? "" : "s"} (${r.skipped} already existed)`);
+      await loadVariants(form.id);
+    } catch (e) { toast.error((e as Error).message); } finally { setVariantsBusy(false); }
+  };
+
+  const deleteVariant = async (id: string) => {
+    if (!confirm("Delete this variant?")) return;
+    try {
+      await adminFetch("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "variants", action: "delete", payload: { id } }),
+      });
+      if (form.id) await loadVariants(form.id);
+    } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const setVariantDefault = async (id: string) => {
+    if (!form.id) return;
+    try {
+      // Clear current defaults then set this one.
+      for (const v of variants.filter((x) => x.is_default && x.id !== id)) {
+        await adminFetch("/api/admin/resources", {
+          method: "POST",
+          body: JSON.stringify({ resource: "variants", action: "update", payload: { id: v.id, product_id: form.id, is_default: false } }),
+        });
+      }
+      await adminFetch("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "variants", action: "update", payload: { id, product_id: form.id, is_default: true } }),
+      });
+      await loadVariants(form.id);
+    } catch (e) { toast.error((e as Error).message); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -124,7 +203,9 @@ function ProductsAdmin() {
       categories: cats,
       image_url: p.image_url ?? "", description: p.description ?? "",
       specs: specsObjectToRows(p.specs ?? {}),
+      axes: axesToDrafts(p.attribute_axes ?? null),
     });
+    void loadVariants(p.id);
     setOpen(true);
   };
 
@@ -182,6 +263,7 @@ function ProductsAdmin() {
       if (form.categories.length === 0) throw new Error("At least one category is required");
       const specs = rowsToSpecsObject(form.specs);
       const cats = form.categories.map((c) => c.trim()).filter(Boolean);
+      const axes = draftsToAxes(form.axes);
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(),
@@ -192,11 +274,20 @@ function ProductsAdmin() {
         image_url: form.image_url.trim() || null,
         description: form.description.trim() || null,
         specs,
+        attribute_axes: axes,
       };
-      await adminFetch("/api/admin/resources", {
+      const r = await adminFetch<{ row: { id: string } }>("/api/admin/resources", {
         method: "POST",
         body: JSON.stringify({ resource: "products", action: form.id ? "update" : "create", payload }),
       });
+      // If axes were defined, auto-regenerate variants so the admin doesn't have to click twice.
+      const productId = form.id ?? r?.row?.id;
+      if (productId && axes.length > 0) {
+        await adminFetch("/api/admin/resources", {
+          method: "POST",
+          body: JSON.stringify({ resource: "variants", action: "regenerate", payload: { product_id: productId } }),
+        });
+      }
       toast.success(form.id ? "Product updated" : "Product created");
       setOpen(false);
       await load();
@@ -400,6 +491,111 @@ function ProductsAdmin() {
                 </div>
               )}
             </div>
+
+            {/* Variant axes — defines axes like Storage / Condition / Color */}
+            <div className="sm:col-span-2">
+              <div className="mb-2 flex items-center justify-between">
+                <div>
+                  <Label className="text-xs">Variant axes</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Define dimensions (e.g. Storage, Condition). On save, one variant is generated per combination.
+                  </p>
+                </div>
+                <Button type="button" size="sm" variant="outline"
+                  onClick={() => setForm((f) => ({ ...f, axes: [...f.axes, { slug: "", name: "", valuesText: "" }] }))}>
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Add axis
+                </Button>
+              </div>
+              {form.axes.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                  No variants. Add an axis like &quot;Storage&quot; with values &quot;128GB, 256GB&quot; or &quot;Condition&quot; with &quot;New, Used&quot;.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {form.axes.map((axis, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_1fr_2fr_auto] items-center gap-2">
+                      <Input
+                        placeholder="Axis key (e.g. storage)"
+                        value={axis.slug}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, slug: e.target.value } : a)),
+                          }))
+                        }
+                      />
+                      <Input
+                        placeholder="Label (e.g. Storage)"
+                        value={axis.name}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, name: e.target.value } : a)),
+                          }))
+                        }
+                      />
+                      <Input
+                        placeholder="Values, comma-separated (e.g. 128GB, 256GB)"
+                        value={axis.valuesText}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, valuesText: e.target.value } : a)),
+                          }))
+                        }
+                      />
+                      <Button
+                        type="button" size="icon" variant="ghost" className="text-destructive"
+                        onClick={() => setForm((f) => ({ ...f, axes: f.axes.filter((_, idx) => idx !== i) }))}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Existing variants (edit-mode only) */}
+            {form.id ? (
+              <div className="sm:col-span-2">
+                <div className="mb-2 flex items-center justify-between">
+                  <Label className="text-xs">Generated variants</Label>
+                  <Button type="button" size="sm" variant="outline" disabled={variantsBusy} onClick={regenerateVariants}>
+                    {variantsBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}
+                    Regenerate from axes
+                  </Button>
+                </div>
+                {variants.length === 0 ? (
+                  <p className="rounded-md border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+                    No variants yet. Add axes above and save, or click Regenerate.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {variants.map((v) => (
+                      <div key={v.id} className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5">
+                        <div className="min-w-0 flex-1 text-xs">
+                          <div className="font-medium">
+                            {Object.entries(v.attributes ?? {}).map(([, val]) => val).join(" · ") || "(default)"}
+                          </div>
+                          <div className="font-mono text-[10px] text-muted-foreground truncate">{v.sku}</div>
+                        </div>
+                        {v.is_default ? (
+                          <Badge variant="outline" className="text-primary">Default</Badge>
+                        ) : (
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setVariantDefault(v.id)}>
+                            Set default
+                          </Button>
+                        )}
+                        <Button type="button" size="icon" variant="ghost" className="text-destructive" onClick={() => deleteVariant(v.id)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>

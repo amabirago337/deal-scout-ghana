@@ -285,6 +285,7 @@ export type Database = {
           price_ghs: number
           product_id: string
           recorded_at: string
+          variant_id: string | null
           vendor_id: string
         }
         Insert: {
@@ -292,6 +293,7 @@ export type Database = {
           price_ghs: number
           product_id: string
           recorded_at?: string
+          variant_id?: string | null
           vendor_id: string
         }
         Update: {
@@ -299,6 +301,7 @@ export type Database = {
           price_ghs?: number
           product_id?: string
           recorded_at?: string
+          variant_id?: string | null
           vendor_id?: string
         }
         Relationships: [
@@ -307,6 +310,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_history_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
             referencedColumns: ["id"]
           },
           {
@@ -326,6 +336,7 @@ export type Database = {
           price_ghs: number
           product_id: string
           product_url: string
+          variant_id: string | null
           vendor_id: string
         }
         Insert: {
@@ -335,6 +346,7 @@ export type Database = {
           price_ghs: number
           product_id: string
           product_url: string
+          variant_id?: string | null
           vendor_id: string
         }
         Update: {
@@ -344,6 +356,7 @@ export type Database = {
           price_ghs?: number
           product_id?: string
           product_url?: string
+          variant_id?: string | null
           vendor_id?: string
         }
         Relationships: [
@@ -352,6 +365,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prices_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
             referencedColumns: ["id"]
           },
           {
@@ -365,6 +385,7 @@ export type Database = {
       }
       products: {
         Row: {
+          attribute_axes: Json
           brand: string
           categories: string[]
           category: string
@@ -377,6 +398,7 @@ export type Database = {
           specs: Json
         }
         Insert: {
+          attribute_axes?: Json
           brand: string
           categories?: string[]
           category: string
@@ -389,6 +411,7 @@ export type Database = {
           specs?: Json
         }
         Update: {
+          attribute_axes?: Json
           brand?: string
           categories?: string[]
           category?: string
@@ -615,6 +638,47 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      variants: {
+        Row: {
+          attributes: Json
+          created_at: string
+          id: string
+          image_url: string | null
+          is_default: boolean
+          product_id: string
+          sku: string
+          updated_at: string
+        }
+        Insert: {
+          attributes?: Json
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_default?: boolean
+          product_id: string
+          sku: string
+          updated_at?: string
+        }
+        Update: {
+          attributes?: Json
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_default?: boolean
+          product_id?: string
+          sku?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       vendors: {
         Row: {

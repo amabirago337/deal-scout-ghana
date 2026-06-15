@@ -13,6 +13,11 @@ import {
   supabaseAdmin,
 } from "@/lib/admin-auth.server";
 
+const axisSchema = z.object({
+  slug: z.string().min(1).max(40).regex(/^[a-z0-9_-]+$/),
+  name: z.string().min(1).max(60),
+  values: z.array(z.string().min(1).max(80)).min(1).max(50),
+});
 const productSchema = z.object({
   id: z.string().uuid().optional(),
   slug: z.string().min(1),
@@ -23,6 +28,16 @@ const productSchema = z.object({
   image_url: z.string().url().nullable().optional(),
   description: z.string().nullable().optional(),
   specs: z.record(z.string(), z.unknown()).optional(),
+  attribute_axes: z.array(axisSchema).optional(),
+});
+
+const variantSchema = z.object({
+  id: z.string().uuid().optional(),
+  product_id: z.string().uuid(),
+  sku: z.string().min(1).max(200).optional(),
+  attributes: z.record(z.string().max(40), z.string().max(80)).default({}),
+  image_url: z.string().url().nullable().optional(),
+  is_default: z.boolean().optional(),
 });
 const vendorSchema = z.object({
   id: z.string().uuid().optional(),
@@ -51,6 +66,7 @@ const priceSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
   vendor_id: z.string().uuid(),
+  variant_id: z.string().uuid().nullable().optional(),
   price_ghs: z.number().positive(),
   product_url: z.string().url(),
   in_stock: z.boolean().default(true),
@@ -127,11 +143,18 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("cities"), action: z.literal("create"), payload: citySchema }),
   z.object({ resource: z.literal("cities"), action: z.literal("update"), payload: citySchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("cities"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
-
+  z.object({ resource: z.literal("variants"), action: z.literal("create"), payload: variantSchema }),
+  z.object({ resource: z.literal("variants"), action: z.literal("update"), payload: variantSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("variants"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("variants"), action: z.literal("regenerate"), payload: z.object({ product_id: z.string().uuid() }) }),
 ]);
 
 function slugify(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function stableKey(obj: Record<string, string>): string {
+  return Object.keys(obj).sort().map((k) => `${k}=${obj[k]}`).join("|");
 }
 
 
@@ -289,6 +312,20 @@ export const Route = createFileRoute("/api/admin/resources")({
           if (error) return jsonResponse({ error: error.message }, 500);
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
+
+        if (resource === "variants") {
+          const productId = url.searchParams.get("product_id");
+          // Types regenerate post-migration; cast to any to access the new table.
+          let query = (sb.from as unknown as (t: string) => any)("variants")
+            .select("*", { count: "exact" })
+            .order("created_at", { ascending: true });
+          if (productId) query = query.eq("product_id", productId);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+
 
 
 
@@ -593,7 +630,83 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
         }
 
-
+        if (resource === "variants") {
+          // Cast bypasses outdated types; the variants table exists in the DB.
+          const sbAny = sb as unknown as {
+            from: (t: string) => {
+              select: (s: string) => any;
+              insert: (p: any) => any;
+              update: (p: any) => any;
+              delete: () => any;
+              upsert: (p: any, opts?: any) => any;
+            };
+          };
+          if (action === "create") {
+            const p = payload as { product_id: string; sku?: string; attributes?: Record<string,string>; image_url?: string | null; is_default?: boolean };
+            const sku = p.sku?.trim() || Object.values(p.attributes ?? {}).map(slugify).join("-") || "default";
+            const { data, error } = await sbAny.from("variants").insert({
+              product_id: p.product_id, sku, attributes: p.attributes ?? {},
+              image_url: p.image_url ?? null, is_default: p.is_default ?? false,
+            }).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const { id, product_id: _pid, ...rest } = payload as { id: string; product_id: string } & Record<string, unknown>;
+            void _pid;
+            const { data, error } = await sbAny.from("variants").update(rest).eq("id", id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sbAny.from("variants").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+          if (action === "regenerate") {
+            // Read product's attribute_axes, generate Cartesian product, upsert
+            // (matching on attributes) missing rows. Existing rows + extras stay.
+            const productId = (payload as { product_id: string }).product_id;
+            const { data: prod, error: prodErr } = await sb.from("products")
+              .select("id, slug, attribute_axes")
+              .eq("id", productId)
+              .maybeSingle();
+            if (prodErr || !prod) return jsonResponse({ error: "product_not_found" }, 404);
+            type Axis = { slug: string; name: string; values: string[] };
+            const axes = ((prod as { attribute_axes?: unknown }).attribute_axes as Axis[] | null) ?? [];
+            if (!Array.isArray(axes) || axes.length === 0) {
+              return jsonResponse({ success: true, created: 0, skipped: 0, note: "no_axes" });
+            }
+            // Cartesian product
+            let combos: Record<string, string>[] = [{}];
+            for (const a of axes) {
+              const next: Record<string, string>[] = [];
+              for (const acc of combos) for (const v of a.values) next.push({ ...acc, [a.slug]: v });
+              combos = next;
+            }
+            // Load existing variants for diff
+            const { data: existing } = await sbAny.from("variants").select("id, attributes").eq("product_id", productId);
+            const existingKeys = new Set<string>(
+              ((existing as Array<{ attributes: Record<string, string> }>) ?? []).map((v) => stableKey(v.attributes))
+            );
+            const productSlug = (prod as { slug: string }).slug;
+            const toInsert: Array<{ product_id: string; sku: string; attributes: Record<string, string>; is_default: boolean }> = [];
+            let isDefaultAssigned = ((existing as unknown[]) ?? []).length > 0;
+            for (const c of combos) {
+              const key = stableKey(c);
+              if (existingKeys.has(key)) continue;
+              const sku = [productSlug, ...Object.values(c).map(slugify)].filter(Boolean).join("-");
+              const setDefault = !isDefaultAssigned;
+              if (setDefault) isDefaultAssigned = true;
+              toInsert.push({ product_id: productId, sku, attributes: c, is_default: setDefault });
+            }
+            if (toInsert.length > 0) {
+              const { error: insErr } = await sbAny.from("variants").insert(toInsert);
+              if (insErr) return jsonResponse({ error: insErr.message }, 400);
+            }
+            return jsonResponse({ success: true, created: toInsert.length, skipped: combos.length - toInsert.length });
+          }
+        }
 
           return jsonResponse({ error: "unknown_action" }, 400);
         }),

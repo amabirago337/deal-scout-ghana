@@ -28,10 +28,11 @@ type Lookup = { products: Array<{ id: string; name: string; slug: string; brand:
 type Filters = "all" | "in_stock" | "out_of_stock" | "stale";
 
 type FormState = {
-  id?: string; product_id: string; vendor_id: string; price_ghs: string;
+  id?: string; product_id: string; vendor_id: string; variant_id: string; price_ghs: string;
   product_url: string; in_stock: boolean;
 };
-const blank: FormState = { product_id: "", vendor_id: "", price_ghs: "", product_url: "", in_stock: true };
+const blank: FormState = { product_id: "", vendor_id: "", variant_id: "", price_ghs: "", product_url: "", in_stock: true };
+type VariantOption = { id: string; sku: string; attributes: Record<string, string>; is_default: boolean };
 
 function PricesAdmin() {
   const navigate = useNavigate();
@@ -47,6 +48,17 @@ function PricesAdmin() {
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ products: [], vendors: [] });
   const [scrapeKeys, setScrapeKeys] = useState<Set<string>>(new Set());
+  const [variants, setVariants] = useState<VariantOption[]>([]);
+
+  // Whenever the picked product changes, fetch its variants.
+  useEffect(() => {
+    if (!form.product_id) { setVariants([]); return; }
+    let active = true;
+    void adminFetch<{ rows: VariantOption[] }>(`/api/admin/resources?resource=variants&product_id=${form.product_id}&limit=200`)
+      .then((r) => { if (active) setVariants(r.rows ?? []); })
+      .catch(() => { if (active) setVariants([]); });
+    return () => { active = false; };
+  }, [form.product_id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,7 +112,11 @@ function PricesAdmin() {
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Price) => {
-    setForm({ id: p.id, product_id: p.product_id, vendor_id: p.vendor_id, price_ghs: String(p.price_ghs), product_url: p.product_url, in_stock: p.in_stock });
+    setForm({
+      id: p.id, product_id: p.product_id, vendor_id: p.vendor_id,
+      variant_id: (p as Price & { variant_id?: string | null }).variant_id ?? "",
+      price_ghs: String(p.price_ghs), product_url: p.product_url, in_stock: p.in_stock,
+    });
     setOpen(true);
   };
 
@@ -110,6 +126,7 @@ function PricesAdmin() {
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         product_id: form.product_id, vendor_id: form.vendor_id,
+        variant_id: form.variant_id || null,
         price_ghs: Number(form.price_ghs), product_url: form.product_url.trim(), in_stock: form.in_stock,
       };
       if (!payload.product_id || !payload.vendor_id) throw new Error("Pick product and vendor");
@@ -239,13 +256,29 @@ function PricesAdmin() {
           <DialogHeader><DialogTitle>{form.id ? "Edit price" : "Add price"}</DialogTitle></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Product" className="sm:col-span-2">
-              <Select value={form.product_id} onValueChange={(v) => setForm({ ...form, product_id: v })}>
+              <Select value={form.product_id} onValueChange={(v) => setForm({ ...form, product_id: v, variant_id: "" })}>
                 <SelectTrigger><SelectValue placeholder="Pick product" /></SelectTrigger>
                 <SelectContent>
                   {lookup.products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} <span className="text-muted-foreground">({p.brand})</span></SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>
+            {form.product_id && variants.length > 0 ? (
+              <Field label="Variant" className="sm:col-span-2">
+                <Select value={form.variant_id || "_none"} onValueChange={(v) => setForm({ ...form, variant_id: v === "_none" ? "" : v })}>
+                  <SelectTrigger><SelectValue placeholder="Pick a variant" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="_none">— No variant (product-level)</SelectItem>
+                    {variants.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {Object.values(v.attributes ?? {}).join(" · ") || v.sku}
+                        {v.is_default ? " (default)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
             <Field label="Vendor">
               <Select value={form.vendor_id} onValueChange={(v) => setForm({ ...form, vendor_id: v })}>
                 <SelectTrigger><SelectValue placeholder="Pick vendor" /></SelectTrigger>

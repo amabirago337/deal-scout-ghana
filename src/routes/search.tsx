@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Search as SearchIcon, SlidersHorizontal, X } from "lucide-react";
+import { Search as SearchIcon, SlidersHorizontal, X, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { searchProducts, type SearchResults, type SearchParams } from "@/lib/api.server";
+import { searchProducts, type SearchResults, type SearchParams, type AttrFacet } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
 
 const LOCATIONS = ["Accra", "Kumasi", "Tema", "Takoradi"] as const;
 
+// Attribute filters live in a JSON-encoded search param so the schema scales
+// to any axis (storage, condition, color, size…) without a separate field per axis.
+const attrsSchema = fallback(z.record(z.string(), z.string()), {}).default({});
 
 const searchSchema = z.object({
   q: fallback(z.string(), "").default(""),
@@ -23,6 +26,7 @@ const searchSchema = z.object({
   min: fallback(z.number(), 0).default(0),
   max: fallback(z.number(), 0).default(0),
   sort: fallback(z.enum(["relevance", "price_asc", "price_desc", "discount"]), "relevance").default("relevance"),
+  attrs: attrsSchema,
 });
 
 type SearchInput = z.infer<typeof searchSchema>;
@@ -46,7 +50,7 @@ export const Route = createFileRoute("/search")({
       ? `${q} — ${total} results | PriceWise GH`
       : "Search products — PriceWise GH";
     const description = q
-      ? `Compare ${total} ${q} products across Ghanaian vendors. Filter by brand, price, and location to find the best deal.`
+      ? `Compare ${total} ${q} products across Ghanaian vendors. Filter by brand, price, condition, storage, and location.`
       : "Search and compare prices across Ghana's top vendors. Filter by brand, price, and location.";
     return {
       meta: [
@@ -54,12 +58,20 @@ export const Route = createFileRoute("/search")({
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
-        // Don't index empty / parameterised search results
         { name: "robots", content: q ? "index,follow" : "noindex,follow" },
       ],
     };
   },
 });
+
+const AXIS_LABEL: Record<string, string> = {
+  condition: "Condition",
+  storage: "Storage",
+  color: "Color",
+  size: "Size",
+};
+const labelForAxis = (slug: string) =>
+  AXIS_LABEL[slug] ?? slug.charAt(0).toUpperCase() + slug.slice(1);
 
 function SearchPage() {
   const data = Route.useLoaderData();
@@ -78,7 +90,6 @@ function SearchPage() {
     })();
   }, []);
 
-  // Recursive depth-first walk so 3rd+ level subcategories are visible too.
   const groupedCategories = (() => {
     const out: { slug: string; name: string; depth: number }[] = [];
     const walk = (parentId: string | null, depth: number) => {
@@ -96,22 +107,45 @@ function SearchPage() {
   const update = (patch: Partial<SearchInput>) =>
     navigate({ search: (prev: SearchInput) => ({ ...prev, ...patch }) });
 
+  const setAttr = (slug: string, value: string | null) => {
+    navigate({
+      search: (prev: SearchInput) => {
+        const next = { ...(prev.attrs ?? {}) };
+        if (value) next[slug] = value;
+        else delete next[slug];
+        return { ...prev, attrs: next };
+      },
+    });
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     update({ q: query });
   };
 
+  const attrs = search.attrs ?? {};
+
   const activeFilters = [
-    search.category && { key: "category", label: search.category },
-    search.brand && { key: "brand", label: search.brand },
-    search.location && { key: "location", label: search.location },
-    search.min > 0 && { key: "min", label: `≥ ${formatGHS(search.min)}` },
-    search.max > 0 && { key: "max", label: `≤ ${formatGHS(search.max)}` },
-  ].filter(Boolean) as { key: string; label: string }[];
+    search.category && { key: "category", label: search.category, onClear: () => update({ category: "" }) },
+    search.brand && { key: "brand", label: search.brand, onClear: () => update({ brand: "" }) },
+    search.location && { key: "location", label: search.location, onClear: () => update({ location: "" }) },
+    search.min > 0 && { key: "min", label: `≥ ${formatGHS(search.min)}`, onClear: () => update({ min: 0 }) },
+    search.max > 0 && { key: "max", label: `≤ ${formatGHS(search.max)}`, onClear: () => update({ max: 0 }) },
+    ...Object.entries(attrs).map(([slug, value]) => ({
+      key: `attr-${slug}`,
+      label: `${labelForAxis(slug)}: ${value}`,
+      onClear: () => setAttr(slug, null),
+    })),
+  ].filter(Boolean) as { key: string; label: string; onClear: () => void }[];
+
+  // Smart-parsed attrs the user didn't explicitly set — show as a subtle hint
+  // so they know the query was understood.
+  const detectedHints = Object.entries(data.detectedAttrs ?? {}).filter(
+    ([slug]) => !attrs[slug]
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      {/* Sticky search bar */}
       <div className="sticky top-14 z-30 -mx-4 mb-6 border-b border-border bg-background/85 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <form onSubmit={submit} className="flex gap-2">
           <div className="relative flex-1">
@@ -119,7 +153,7 @@ function SearchPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search phones, TVs, laptops…"
+              placeholder="Try: brand new iphone 17 pro 256gb"
               className="h-10 pl-9"
               autoFocus
             />
@@ -134,32 +168,56 @@ function SearchPage() {
             <SlidersHorizontal className="h-4 w-4" />
           </Button>
         </form>
-        {activeFilters.length > 0 ? (
+        {(activeFilters.length > 0 || detectedHints.length > 0) ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {detectedHints.map(([slug, value]) => {
+              const v = String(value);
+              return (
+                <Badge
+                  key={`hint-${slug}`}
+                  variant="outline"
+                  className="gap-1 border-primary/30 bg-primary/5 text-primary"
+                  title="Detected from your search"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  {labelForAxis(slug)}: {v}
+                  <button
+                    type="button"
+                    onClick={() => setAttr(slug, v)}
+                    className="ml-1 text-[10px] underline-offset-2 hover:underline"
+                  >
+                    pin
+                  </button>
+                </Badge>
+              );
+            })}
             {activeFilters.map((f) => (
               <Badge
                 key={f.key}
                 variant="outline"
                 className="cursor-pointer gap-1 hover:bg-accent"
-                onClick={() => update({ [f.key]: f.key === "min" || f.key === "max" ? 0 : "" } as Partial<SearchInput>)}
+                onClick={f.onClear}
               >
                 {f.label}
                 <X className="h-3 w-3" />
               </Badge>
             ))}
-            <button
-              type="button"
-              onClick={() => navigate({ search: { q: search.q, category: "", brand: "", location: "", min: 0, max: 0, sort: "relevance" } })}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              Clear all
-            </button>
+            {activeFilters.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({ search: { q: search.q, category: "", brand: "", location: "", min: 0, max: 0, sort: "relevance", attrs: {} } })
+                }
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Clear all
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-        {/* Filters sidebar */}
         <aside className={cn("lg:block", filtersOpen ? "block" : "hidden")}>
           <div className="space-y-6 rounded-xl border border-border bg-surface/40 p-4">
             <FilterGroup title="Category">
@@ -179,6 +237,25 @@ function SearchPage() {
                 ))}
               </div>
             </FilterGroup>
+
+            {/* Dynamic attribute filters — populated from variants in the current result set */}
+            {(data.attrFacets ?? []).map((facet: AttrFacet) => (
+              <FilterGroup key={facet.slug} title={labelForAxis(facet.slug)}>
+                <div className="flex flex-wrap gap-1.5">
+                  {facet.values.map((v: { value: string; count: number }) => {
+                    const active = attrs[facet.slug] === v.value;
+                    return (
+                      <FilterChip
+                        key={v.value}
+                        active={active}
+                        onClick={() => setAttr(facet.slug, active ? null : v.value)}
+                        label={`${v.value} (${v.count})`}
+                      />
+                    );
+                  })}
+                </div>
+              </FilterGroup>
+            ))}
 
             <FilterGroup title="Price (GHS)">
               <div className="flex items-center gap-2">
@@ -248,7 +325,6 @@ function SearchPage() {
           </div>
         </aside>
 
-        {/* Results */}
         <div>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
             <div>
