@@ -491,6 +491,111 @@ function ProductsAdmin() {
                 </div>
               )}
             </div>
+
+            {/* Variant axes — defines axes like Storage / Condition / Color */}
+            <div className="sm:col-span-2">
+              <div className="mb-2 flex items-center justify-between">
+                <div>
+                  <Label className="text-xs">Variant axes</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Define dimensions (e.g. Storage, Condition). On save, one variant is generated per combination.
+                  </p>
+                </div>
+                <Button type="button" size="sm" variant="outline"
+                  onClick={() => setForm((f) => ({ ...f, axes: [...f.axes, { slug: "", name: "", valuesText: "" }] }))}>
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Add axis
+                </Button>
+              </div>
+              {form.axes.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                  No variants. Add an axis like &quot;Storage&quot; with values &quot;128GB, 256GB&quot; or &quot;Condition&quot; with &quot;New, Used&quot;.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {form.axes.map((axis, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_1fr_2fr_auto] items-center gap-2">
+                      <Input
+                        placeholder="Axis key (e.g. storage)"
+                        value={axis.slug}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, slug: e.target.value } : a)),
+                          }))
+                        }
+                      />
+                      <Input
+                        placeholder="Label (e.g. Storage)"
+                        value={axis.name}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, name: e.target.value } : a)),
+                          }))
+                        }
+                      />
+                      <Input
+                        placeholder="Values, comma-separated (e.g. 128GB, 256GB)"
+                        value={axis.valuesText}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, valuesText: e.target.value } : a)),
+                          }))
+                        }
+                      />
+                      <Button
+                        type="button" size="icon" variant="ghost" className="text-destructive"
+                        onClick={() => setForm((f) => ({ ...f, axes: f.axes.filter((_, idx) => idx !== i) }))}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Existing variants (edit-mode only) */}
+            {form.id ? (
+              <div className="sm:col-span-2">
+                <div className="mb-2 flex items-center justify-between">
+                  <Label className="text-xs">Generated variants</Label>
+                  <Button type="button" size="sm" variant="outline" disabled={variantsBusy} onClick={regenerateVariants}>
+                    {variantsBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}
+                    Regenerate from axes
+                  </Button>
+                </div>
+                {variants.length === 0 ? (
+                  <p className="rounded-md border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+                    No variants yet. Add axes above and save, or click Regenerate.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {variants.map((v) => (
+                      <div key={v.id} className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5">
+                        <div className="min-w-0 flex-1 text-xs">
+                          <div className="font-medium">
+                            {Object.entries(v.attributes ?? {}).map(([, val]) => val).join(" · ") || "(default)"}
+                          </div>
+                          <div className="font-mono text-[10px] text-muted-foreground truncate">{v.sku}</div>
+                        </div>
+                        {v.is_default ? (
+                          <Badge variant="outline" className="text-primary">Default</Badge>
+                        ) : (
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setVariantDefault(v.id)}>
+                            Set default
+                          </Button>
+                        )}
+                        <Button type="button" size="icon" variant="ghost" className="text-destructive" onClick={() => deleteVariant(v.id)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
