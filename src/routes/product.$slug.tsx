@@ -584,6 +584,86 @@ function ProductPage() {
   );
 }
 
+const AXIS_LABEL_FALLBACK: Record<string, string> = {
+  condition: "Condition",
+  storage: "Storage",
+  color: "Color",
+  size: "Size",
+};
+
+function VariantPicker({
+  axes,
+  variants,
+  attrs,
+  selected,
+  onPick,
+}: {
+  axes: Axis[];
+  variants: Variant[];
+  attrs: Record<string, string>;
+  selected: Variant | null;
+  onPick: (slug: string, value: string) => void;
+}) {
+  // Derive axes from variants when product.attribute_axes is empty (back-compat).
+  const effectiveAxes: Axis[] = useMemo(() => {
+    if (axes && axes.length > 0) return axes;
+    const map = new Map<string, Set<string>>();
+    for (const v of variants) {
+      for (const [k, val] of Object.entries(v.attributes ?? {})) {
+        if (!map.has(k)) map.set(k, new Set());
+        map.get(k)!.add(val);
+      }
+    }
+    return Array.from(map.entries()).map(([slug, set]) => ({
+      slug,
+      name: AXIS_LABEL_FALLBACK[slug] ?? slug,
+      values: Array.from(set),
+    }));
+  }, [axes, variants]);
+
+  if (effectiveAxes.length === 0) return null;
+
+  return (
+    <div className="mt-5 space-y-3 rounded-xl border border-border bg-surface/60 p-4">
+      {effectiveAxes.map((axis) => {
+        const current = attrs[axis.slug] ?? selected?.attributes[axis.slug];
+        return (
+          <div key={axis.slug}>
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {axis.name}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {axis.values.map((value) => {
+                const active = current === value;
+                // Disable values that have no variant matching the other current attrs.
+                const hypothetical = { ...attrs, [axis.slug]: value };
+                const available = variants.some((v) => variantMatches(v, hypothetical));
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={!available && !active}
+                    onClick={() => onPick(axis.slug, value)}
+                    className={cn(
+                      "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
+                      active
+                        ? "border-primary bg-primary/15 text-primary"
+                        : available
+                        ? "border-border bg-surface hover:border-primary/40 hover:text-foreground"
+                        : "cursor-not-allowed border-dashed border-border/60 text-muted-foreground/50"
+                    )}
+                  >
+                    {value}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
 function DealBadge({ label }: { label: "great_deal" | "fair" | "overpriced" }) {
   if (label === "great_deal") {
     return <Badge className="bg-success/20 text-success hover:bg-success/20">Great deal</Badge>;
