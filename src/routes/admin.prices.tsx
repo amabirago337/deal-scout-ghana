@@ -256,13 +256,29 @@ function PricesAdmin() {
           <DialogHeader><DialogTitle>{form.id ? "Edit price" : "Add price"}</DialogTitle></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Product" className="sm:col-span-2">
-              <Select value={form.product_id} onValueChange={(v) => setForm({ ...form, product_id: v })}>
+              <Select value={form.product_id} onValueChange={(v) => setForm({ ...form, product_id: v, variant_id: "" })}>
                 <SelectTrigger><SelectValue placeholder="Pick product" /></SelectTrigger>
                 <SelectContent>
                   {lookup.products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} <span className="text-muted-foreground">({p.brand})</span></SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>
+            {form.product_id && variants.length > 0 ? (
+              <Field label="Variant" className="sm:col-span-2">
+                <Select value={form.variant_id || "_none"} onValueChange={(v) => setForm({ ...form, variant_id: v === "_none" ? "" : v })}>
+                  <SelectTrigger><SelectValue placeholder="Pick a variant" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="_none">— No variant (product-level)</SelectItem>
+                    {variants.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {Object.values(v.attributes ?? {}).join(" · ") || v.sku}
+                        {v.is_default ? " (default)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
             <Field label="Vendor">
               <Select value={form.vendor_id} onValueChange={(v) => setForm({ ...form, vendor_id: v })}>
                 <SelectTrigger><SelectValue placeholder="Pick vendor" /></SelectTrigger>
