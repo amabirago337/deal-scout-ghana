@@ -28,10 +28,11 @@ type Lookup = { products: Array<{ id: string; name: string; slug: string; brand:
 type Filters = "all" | "in_stock" | "out_of_stock" | "stale";
 
 type FormState = {
-  id?: string; product_id: string; vendor_id: string; price_ghs: string;
+  id?: string; product_id: string; vendor_id: string; variant_id: string; price_ghs: string;
   product_url: string; in_stock: boolean;
 };
-const blank: FormState = { product_id: "", vendor_id: "", price_ghs: "", product_url: "", in_stock: true };
+const blank: FormState = { product_id: "", vendor_id: "", variant_id: "", price_ghs: "", product_url: "", in_stock: true };
+type VariantOption = { id: string; sku: string; attributes: Record<string, string>; is_default: boolean };
 
 function PricesAdmin() {
   const navigate = useNavigate();
