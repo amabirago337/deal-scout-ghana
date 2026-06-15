@@ -263,6 +263,7 @@ function ProductsAdmin() {
       if (form.categories.length === 0) throw new Error("At least one category is required");
       const specs = rowsToSpecsObject(form.specs);
       const cats = form.categories.map((c) => c.trim()).filter(Boolean);
+      const axes = draftsToAxes(form.axes);
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         slug: form.slug.trim(),
@@ -273,11 +274,20 @@ function ProductsAdmin() {
         image_url: form.image_url.trim() || null,
         description: form.description.trim() || null,
         specs,
+        attribute_axes: axes,
       };
-      await adminFetch("/api/admin/resources", {
+      const r = await adminFetch<{ row: { id: string } }>("/api/admin/resources", {
         method: "POST",
         body: JSON.stringify({ resource: "products", action: form.id ? "update" : "create", payload }),
       });
+      // If axes were defined, auto-regenerate variants so the admin doesn't have to click twice.
+      const productId = form.id ?? r?.row?.id;
+      if (productId && axes.length > 0) {
+        await adminFetch("/api/admin/resources", {
+          method: "POST",
+          body: JSON.stringify({ resource: "variants", action: "regenerate", payload: { product_id: productId } }),
+        });
+      }
       toast.success(form.id ? "Product updated" : "Product created");
       setOpen(false);
       await load();
