@@ -48,6 +48,17 @@ function PricesAdmin() {
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ products: [], vendors: [] });
   const [scrapeKeys, setScrapeKeys] = useState<Set<string>>(new Set());
+  const [variants, setVariants] = useState<VariantOption[]>([]);
+
+  // Whenever the picked product changes, fetch its variants.
+  useEffect(() => {
+    if (!form.product_id) { setVariants([]); return; }
+    let active = true;
+    void adminFetch<{ rows: VariantOption[] }>(`/api/admin/resources?resource=variants&product_id=${form.product_id}&limit=200`)
+      .then((r) => { if (active) setVariants(r.rows ?? []); })
+      .catch(() => { if (active) setVariants([]); });
+    return () => { active = false; };
+  }, [form.product_id]);
 
   const load = useCallback(async () => {
     setLoading(true);
