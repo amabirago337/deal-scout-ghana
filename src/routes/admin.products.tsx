@@ -26,12 +26,23 @@ type Product = {
   image_url: string | null;
   description: string | null;
   specs: Record<string, unknown>;
+  attribute_axes?: Axis[] | null;
   created_at: string;
 };
 
 type Brand = { id: string; name: string; slug: string };
 type Category = { id: string; name: string; slug: string; sort_order: number; parent_id: string | null };
 type SpecRow = { key: string; value: string };
+type Axis = { slug: string; name: string; values: string[] };
+type AxisDraft = { slug: string; name: string; valuesText: string };
+type Variant = {
+  id: string;
+  product_id: string;
+  sku: string;
+  attributes: Record<string, string>;
+  image_url: string | null;
+  is_default: boolean;
+};
 
 type FormState = {
   id?: string;
@@ -42,9 +53,10 @@ type FormState = {
   image_url: string;
   description: string;
   specs: SpecRow[];
+  axes: AxisDraft[];
 };
 
-const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [] };
+const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [], axes: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
 const ADD_CATEGORY_SENTINEL = "__add_category__";
 
@@ -63,6 +75,19 @@ function rowsToSpecsObject(rows: SpecRow[]): Record<string, unknown> {
     out[k] = r.value;
   }
   return out;
+}
+
+function axesToDrafts(axes: Axis[] | null | undefined): AxisDraft[] {
+  return (axes ?? []).map((a) => ({ slug: a.slug, name: a.name, valuesText: a.values.join(", ") }));
+}
+function draftsToAxes(drafts: AxisDraft[]): Axis[] {
+  return drafts
+    .map((d) => ({
+      slug: d.slug.trim().toLowerCase(),
+      name: d.name.trim(),
+      values: d.valuesText.split(",").map((v) => v.trim()).filter(Boolean),
+    }))
+    .filter((a) => a.slug && a.name && a.values.length > 0);
 }
 
 function ProductsAdmin() {
