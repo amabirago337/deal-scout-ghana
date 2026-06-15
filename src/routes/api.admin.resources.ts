@@ -311,8 +311,8 @@ export const Route = createFileRoute("/api/admin/resources")({
 
         if (resource === "variants") {
           const productId = url.searchParams.get("product_id");
-          // sb.from('variants') — types regenerate post-migration; cast for now.
-          let query = (sb.from("variants" as never) as never as ReturnType<typeof sb.from>)
+          // Types regenerate post-migration; cast to any to access the new table.
+          let query = (sb.from as unknown as (t: string) => any)("variants")
             .select("*", { count: "exact" })
             .order("created_at", { ascending: true });
           if (productId) query = query.eq("product_id", productId);
