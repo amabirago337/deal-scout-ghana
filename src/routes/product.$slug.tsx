@@ -167,8 +167,13 @@ const getProductDetail = createServerFn({ method: "GET" })
     return result;
   });
 
+const productSearchSchema = z.object({
+  attrs: fallback(z.record(z.string(), z.string()), {}).default({}),
+});
+
 export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
+  validateSearch: zodValidator(productSearchSchema),
   loader: async ({ params }) => {
     const data = await getProductDetail({ data: params.slug });
     if (!data) throw notFound();
