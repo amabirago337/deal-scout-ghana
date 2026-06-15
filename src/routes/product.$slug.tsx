@@ -70,34 +70,46 @@ const getProductDetail = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!product) return null;
 
-    const [pricesRes, historyRes, dealRes] = await Promise.all([
+    // The `variants` table was added in a later migration; types may lag.
+    const sbAny = sb as unknown as { from: (t: string) => any };
+    const [pricesRes, historyRes, dealRes, variantsRes] = await Promise.all([
       sb
         .from("prices")
-        .select("vendor_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
+        .select("vendor_id, variant_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
         .eq("product_id", product.id)
         .order("price_ghs", { ascending: true }),
       sb
         .from("price_history")
-        .select("price_ghs, recorded_at")
+        .select("price_ghs, recorded_at, variant_id")
         .eq("product_id", product.id)
         .gte("recorded_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
         .order("recorded_at", { ascending: true }),
       sb.from("deal_scores").select("*").eq("product_id", product.id).maybeSingle(),
+      sbAny.from("variants").select("id, product_id, sku, attributes, image_url, is_default").eq("product_id", product.id),
     ]);
 
-    const byDay = new Map<string, number>();
-    (historyRes.data ?? []).forEach((h: { price_ghs: number | string; recorded_at: string }) => {
-      const day = new Date(h.recorded_at).toISOString().slice(0, 10);
-      const price = Number(h.price_ghs);
-      const cur = byDay.get(day);
-      if (cur === undefined || price < cur) byDay.set(day, price);
-    });
-    const historySeries = Array.from(byDay.entries())
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([date, price]) => ({ date, price }));
+    type HistoryRow = { price_ghs: number | string; recorded_at: string; variant_id: string | null };
+    const historySeries: { date: string; price: number; variant_id: string | null }[] = [];
+    {
+      // Index by (variant_id, day) so the client can scope the chart to a variant.
+      const byKey = new Map<string, number>();
+      ((historyRes.data ?? []) as HistoryRow[]).forEach((h) => {
+        const day = new Date(h.recorded_at).toISOString().slice(0, 10);
+        const key = `${h.variant_id ?? "_"}::${day}`;
+        const price = Number(h.price_ghs);
+        const cur = byKey.get(key);
+        if (cur === undefined || price < cur) byKey.set(key, price);
+      });
+      for (const [key, price] of byKey.entries()) {
+        const [vid, date] = key.split("::");
+        historySeries.push({ date, price, variant_id: vid === "_" ? null : vid });
+      }
+      historySeries.sort((a, b) => (a.date < b.date ? -1 : 1));
+    }
 
     type PriceRow = {
       vendor_id: string;
+      variant_id: string | null;
       price_ghs: number | string;
       product_url: string;
       in_stock: boolean;
@@ -118,6 +130,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         product_url: p.product_url,
         in_stock: p.in_stock,
         last_updated: p.last_updated,
+        variant_id: p.variant_id ?? null,
       }));
 
     const deal: DealInfo | null = dealRes.data
@@ -130,6 +143,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         }
       : null;
 
+    const productAny = product as unknown as { attribute_axes?: Axis[] | null };
     const result: ProductDetail = {
       id: product.id,
       slug: product.slug,
@@ -141,6 +155,11 @@ const getProductDetail = createServerFn({ method: "GET" })
       specs: Object.fromEntries(
         Object.entries((product.specs as Record<string, unknown>) ?? {}).map(([k, v]) => [k, String(v)])
       ),
+      attribute_axes: (productAny.attribute_axes ?? []) as Axis[],
+      variants: ((variantsRes.data ?? []) as Variant[]).map((v) => ({
+        ...v,
+        attributes: (v.attributes ?? {}) as Record<string, string>,
+      })),
       offers,
       history: historySeries,
       deal,
