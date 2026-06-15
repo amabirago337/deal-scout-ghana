@@ -515,10 +515,10 @@ function ProductPage() {
                   </TableRow>
                 );
               })}
-              {product.offers.length === 0 ? (
+              {scopedOffers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                    No vendor listings yet.
+                    No vendor listings for this variant yet.
                   </TableCell>
                 </TableRow>
               ) : null}
