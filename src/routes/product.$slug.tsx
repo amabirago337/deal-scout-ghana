@@ -255,15 +255,44 @@ export const Route = createFileRoute("/product/$slug")({
 
 function ProductPage() {
   const product = Route.useLoaderData();
-  // Prefer the cheapest in-stock vendor for the "Best deal" hero.
-  // Fall back to overall cheapest if everything is out of stock.
-  const inStockOffers = product.offers.filter((o: typeof product.offers[number]) => o.in_stock);
-  const bestOffer = inStockOffers[0] ?? product.offers[0];
-  const priciestOffer = product.offers[product.offers.length - 1];
+  const searchParams = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const attrs = (searchParams.attrs ?? {}) as Record<string, string>;
+
+  // Resolve the currently-selected variant from URL state. Falls back to default.
+  const selectedVariant: Variant | null = useMemo(() => {
+    if (product.variants.length === 0) return null;
+    return pickVariant(product.variants, attrs) ?? product.variants.find((v) => v.is_default) ?? product.variants[0];
+  }, [product.variants, attrs]);
+
+  // Scope offers to the selected variant. Products without variants behave as before.
+  const scopedOffers: VendorOffer[] = useMemo(() => {
+    if (product.variants.length === 0) return product.offers;
+    if (!selectedVariant) return [];
+    return product.offers.filter((o) => o.variant_id === selectedVariant.id);
+  }, [product.offers, product.variants.length, selectedVariant]);
+
+  const inStockOffers = scopedOffers.filter((o) => o.in_stock);
+  const bestOffer = inStockOffers[0] ?? scopedOffers[0];
+  const priciestOffer = scopedOffers[scopedOffers.length - 1];
   const spread =
     bestOffer && priciestOffer && priciestOffer.price_ghs > bestOffer.price_ghs
       ? priciestOffer.price_ghs - bestOffer.price_ghs
       : 0;
+
+  const scopedHistory = useMemo(() => {
+    if (!selectedVariant) return product.history.filter((h) => h.variant_id === null);
+    return product.history.filter((h) => h.variant_id === selectedVariant.id);
+  }, [product.history, selectedVariant]);
+
+  const heroImage = selectedVariant?.image_url ?? product.image_url;
+
+  const setAttr = (slug: string, value: string) => {
+    navigate({
+      search: (prev) => ({ ...prev, attrs: { ...(prev.attrs ?? {}), [slug]: value } }),
+      replace: true,
+    });
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
@@ -281,9 +310,9 @@ function ProductPage() {
         <div>
           <div className="overflow-hidden rounded-2xl border border-border bg-surface">
             <div className="aspect-square w-full">
-              {product.image_url ? (
+              {heroImage ? (
                 <img
-                  src={product.image_url}
+                  src={heroImage}
                   alt={product.name}
                   className="h-full w-full object-cover"
                   loading="eager"
@@ -306,6 +335,16 @@ function ProductPage() {
           <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl">{product.name}</h1>
           {product.description ? (
             <p className="mt-3 text-sm text-muted-foreground">{product.description}</p>
+          ) : null}
+
+          {product.variants.length > 0 ? (
+            <VariantPicker
+              axes={product.attribute_axes}
+              variants={product.variants}
+              attrs={attrs}
+              selected={selectedVariant}
+              onPick={setAttr}
+            />
           ) : null}
 
           {bestOffer ? (
