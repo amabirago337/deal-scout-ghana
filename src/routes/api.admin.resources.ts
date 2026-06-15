@@ -13,6 +13,11 @@ import {
   supabaseAdmin,
 } from "@/lib/admin-auth.server";
 
+const axisSchema = z.object({
+  slug: z.string().min(1).max(40).regex(/^[a-z0-9_-]+$/),
+  name: z.string().min(1).max(60),
+  values: z.array(z.string().min(1).max(80)).min(1).max(50),
+});
 const productSchema = z.object({
   id: z.string().uuid().optional(),
   slug: z.string().min(1),
@@ -23,6 +28,16 @@ const productSchema = z.object({
   image_url: z.string().url().nullable().optional(),
   description: z.string().nullable().optional(),
   specs: z.record(z.string(), z.unknown()).optional(),
+  attribute_axes: z.array(axisSchema).optional(),
+});
+
+const variantSchema = z.object({
+  id: z.string().uuid().optional(),
+  product_id: z.string().uuid(),
+  sku: z.string().min(1).max(200).optional(),
+  attributes: z.record(z.string().max(40), z.string().max(80)).default({}),
+  image_url: z.string().url().nullable().optional(),
+  is_default: z.boolean().optional(),
 });
 const vendorSchema = z.object({
   id: z.string().uuid().optional(),
