@@ -1,8 +1,10 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
+import { z } from "zod";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
@@ -13,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
+import { variantMatches, pickVariant, type Axis, type Variant } from "@/lib/variants";
 
 type VendorOffer = {
   vendor_id: string;
@@ -25,6 +28,7 @@ type VendorOffer = {
   product_url: string;
   in_stock: boolean;
   last_updated: string;
+  variant_id: string | null;
 };
 
 
@@ -45,8 +49,10 @@ type ProductDetail = {
   description: string | null;
   image_url: string | null;
   specs: Record<string, string>;
+  attribute_axes: Axis[];
+  variants: Variant[];
   offers: VendorOffer[];
-  history: { date: string; price: number }[];
+  history: { date: string; price: number; variant_id: string | null }[];
   deal: DealInfo | null;
 };
 
