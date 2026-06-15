@@ -663,6 +663,9 @@ function VariantPicker({
       })}
     </div>
   );
+}
+
+
 
 function DealBadge({ label }: { label: "great_deal" | "fair" | "overpriced" }) {
   if (label === "great_deal") {
