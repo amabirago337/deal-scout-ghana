@@ -412,7 +412,8 @@ function ProductPage() {
           <div>
             <h2 className="text-xl font-semibold">Vendor comparison</h2>
             <p className="text-sm text-muted-foreground">
-              {product.offers.length} {product.offers.length === 1 ? "vendor" : "vendors"} · sorted by price
+              {scopedOffers.length} {scopedOffers.length === 1 ? "vendor" : "vendors"} · sorted by price
+              {selectedVariant ? ` · ${Object.values(selectedVariant.attributes).join(" · ")}` : ""}
             </p>
           </div>
         </div>
