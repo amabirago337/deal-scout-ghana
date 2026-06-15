@@ -1,64 +1,130 @@
+## Product Variants — Storage, Condition, and More
 
-## Goal
-
-1. Allow categories to nest more than one level deep (e.g. Fashion → Watches → Men's Watches).
-2. Redesign the admin `/admin/categories` page so a long, deeply nested list stays scannable.
-
-The DB already supports this — `categories.parent_id` is a self-referencing FK and `descendantSlugs()` in `src/lib/categories.ts` is fully recursive. The current limitation is purely in the UI (admin form caps parents to top-level, list renders only 2 levels, public pages do the same).
+Add a flexible **variant system** so a single product (e.g. "iPhone 17 Pro") can have multiple buyable variations (128GB New, 256GB Used, etc.), each with its own vendor prices. Search becomes variant-aware: a guided picker for vague queries, instant matching for explicit queries.
 
 ---
 
-## Changes
+### 1. Data model
 
-### 1. Admin form — allow any non-descendant as parent
-`src/routes/admin.categories.tsx`
-- Replace the `parentOptions` filter (currently `!c.parent_id && c.id !== form.id`) with a helper that excludes the category being edited **and all of its descendants** (prevents cycles).
-- Render the parent `<Select>` options with indentation that reflects depth, so picking a grandparent vs a parent is obvious.
-- Drop the "supports one level of subcategories" copy under the page title.
-
-### 2. Admin list — collapsible tree (the neatness fix)
-Replace the flat indented table with a compact **tree view** card list:
+Three new tables + one column change. Prices move from product → variant.
 
 ```text
-▾ Fashion                       12 products    [edit] [delete]
-   ▾ Watches                     5 products    [edit] [delete]
-        Men's Watches            2 products    [edit] [delete]
-        Women's Watches          3 products    [edit] [delete]
-   ▸ Shoes                       4 products
-▸ Electronics                   38 products
+products (existing)
+  └── product_attributes      ← which axes this product uses (Storage, Condition, Color…)
+        └── variants          ← one row per buyable combination
+              └── prices      ← prices attach here instead of product
 ```
 
-Behavior:
-- Each parent row has a chevron toggle; children are hidden by default. Toggling is local state (no reload).
-- A single "Expand all / Collapse all" control at the top right of the list card.
-- Rows are flex items (not table rows) so deep indentation doesn't push action buttons off-screen on narrow viewports; actions stay right-aligned via `ml-auto`.
-- Indentation is a subtle left border + 16px per depth level rather than the current `paddingLeft: depth * 20`, so 3–4 deep levels still look tidy.
-- The search input filters across the whole tree; matching nodes auto-expand their ancestors so hits are visible.
-- Show a small muted **N products** count per node (fetch once: `select category, categories from products`, count by slug including descendants — same logic already in `src/routes/categories.tsx`).
-- Empty state and loading state stay the same.
+**`product_attributes`** — per-product axis definition
+- `product_id`, `name` (e.g. "Storage"), `slug` ("storage"), `sort_order`
+- `values jsonb` — ordered list like `["128GB","256GB","512GB"]`
 
-No new dependencies — built from existing shadcn primitives (`Card`, `Button`, `Input`, `lucide-react` chevrons).
+**`variants`** — one row per combination
+- `product_id`, `sku` (auto, e.g. `iphone-17-pro-256gb-new`)
+- `attributes jsonb` — `{ "storage":"256GB", "condition":"New" }`
+- `image_url` (optional, overrides product image)
+- `is_default boolean` — used when search resolves to a product without a specific variant
 
-### 3. Recursion fixes in pages that currently assume 2 levels
-Public surfaces already use `descendantSlugs` for product matching, so counts/filters work — but rendering still hardcodes "parent → direct children only". Update:
+**`prices`** — add `variant_id uuid` (nullable for back-compat, but new prices require it)
 
-- `src/routes/categories.tsx` — render the tree recursively (parent card → nested child chips that themselves expand if they have children). Keep the card layout; just allow one more visual level of nested chips. Product counts already aggregate via descendants logic — extend that helper to be truly recursive (currently sums only direct children).
-- `src/routes/search.tsx` — depth-aware indent loop (already a manual 2-level walk) → replace with a recursive walker capped at, say, depth 3 visually with `↳` markers.
-- `src/routes/index.tsx` — homepage "top categories" count uses only direct children; switch to recursive descendant count so a parent like Fashion shows the true total.
-- `src/routes/admin.products.tsx` — the category multi-select renders parents + direct children; replace with recursive indented walker so 3rd-level categories are selectable.
-
-### 4. No schema migration required
-`parent_id` is already nullable + self-referencing. We rely on the UI cycle guard (excluding descendants from parent options) rather than a DB trigger to keep the change small and reversible.
+A **global condition vocabulary** is seeded (`New`, `Used`, `Refurbished`) so it's filterable consistently across categories. Other axes (Storage, Color, Size) are free-form per product.
 
 ---
 
-## Files touched
+### 2. Admin UI
 
-- `src/routes/admin.categories.tsx` — form parent options + new collapsible tree UI + per-node product counts
-- `src/routes/categories.tsx` — recursive rendering + recursive count helper
-- `src/routes/search.tsx` — recursive category filter walker
-- `src/routes/index.tsx` — recursive descendant count for homepage tiles
-- `src/routes/admin.products.tsx` — recursive indented category picker
-- `src/lib/categories.ts` — add small `descendantIds(all, id)` helper used by the admin cycle guard and count aggregation
+**Product form** gets a new "Variants" section:
+- Define axes (e.g. add "Storage" with values 128/256/512, add "Condition" with New/Used)
+- Click "Generate combinations" → creates one variant row per combo; admin can delete unwanted ones, mark one default, and override images per variant
+- Prices admin page: vendor price now picks **Product → Variant** (cascading dropdown)
 
-No DB migration, no API changes, no new packages.
+Products without variants still work — a hidden "default" variant is auto-created so prices have something to attach to.
+
+---
+
+### 3. Smart search
+
+**Query parser** runs server-side before the search query. It extracts:
+- **Condition** keywords: "new", "brand new", "used", "second hand", "refurbished"
+- **Storage** patterns: `\b(\d+)\s?(gb|tb)\b`
+- **Color** (matched against seen variant values)
+
+Three resolution paths:
+
+| Query | Behavior |
+|---|---|
+| `"iphone 17 pro"` (vague, product has variants) | Show product card with a **variant prompt overlay** ("Which condition? New / Used") before revealing price. After pick, card shows cheapest matching variant. |
+| `"used iphone 17 pro 256gb"` (explicit, resolves to 1 variant) | Card jumps straight to that variant's cheapest price; click → product page with that variant pre-selected |
+| `"iphone 17 pro 256gb"` (partial — storage but no condition) | Prompt only for the missing axis (Condition) |
+
+Parsed attributes are echoed as **removable filter chips** at the top of results so users can broaden ("× Used").
+
+---
+
+### 4. Search filters (sidebar)
+
+The filter sidebar reads `product_attributes` across the current result set and auto-renders sections:
+- **Condition** (always shown when any result has variants with condition)
+- **Storage** (shown when any result has a Storage axis)
+- Any other axis the data exposes
+
+Implemented via a new `variant_facets` server fn that aggregates distinct attribute values for the current filtered set.
+
+---
+
+### 5. Product detail page
+
+- **Variant picker** above the price block: pill groups per axis (Storage: 128 / 256 / 512 · Condition: New / Used)
+- URL syncs picker state via search params (`?storage=256gb&condition=new`) so variants are shareable
+- Vendor comparison table filters to the selected variant
+- Price history chart scoped to the selected variant
+- JSON-LD `AggregateOffer` reflects the selected variant's offer set (better SEO than mixing conditions)
+
+---
+
+### 6. Migration plan
+
+Since there's no production data yet, single clean migration:
+1. Create `product_attributes`, `variants` tables with RLS + GRANTs
+2. Add `variant_id` to `prices` (FK, NOT NULL after seed)
+3. Update `search_products` SQL function to return variant-aware rows
+4. Update `recompute_deal_scores` to compute per-variant deals
+
+---
+
+### Technical details
+
+- **Parser**: pure TS module (`src/lib/query-parser.ts`) — regex + token matching against known axis values cached from DB
+- **Search server fn** returns `{ products, variantPrompts }` where `variantPrompts` flags products that need user disambiguation
+- **Variant picker URL state**: TanStack `validateSearch` with `condition`, `storage`, plus catch-all `attrs` for future axes
+- **Backwards compat**: any old `products.category` / `categories[]` logic stays; variants are additive
+- **SEO**: variant URLs use `?` params (not separate pages) to avoid duplicate-content; canonical points to base product
+
+---
+
+### Files to create / edit
+
+**New**
+- `supabase/migrations/…_variants.sql`
+- `src/lib/query-parser.ts`
+- `src/lib/variants.ts` (helpers: combinations, default-variant, facet aggregation)
+- `src/components/variant-picker.tsx`
+- `src/components/variant-prompt.tsx` (overlay on search card)
+
+**Edited**
+- `src/routes/admin.products.tsx` — variants section
+- `src/routes/admin.prices.tsx` — variant selector on price form
+- `src/lib/api.server.ts` — variant-aware `searchProducts`, facet aggregation
+- `src/routes/api.search.ts` + `src/routes/search.tsx` — new params, prompts, dynamic filters
+- `src/routes/product.$slug.tsx` — variant picker, scoped offers/history
+- `src/routes/api.products.$slug.ts` — variant grouping in response
+- `src/components/product-card.tsx` — variant-aware price display
+- `src/integrations/supabase/types.ts` — regenerated after migration
+
+---
+
+### Out of scope (flag for later)
+
+- Per-variant images carousel on detail page (only single override for now)
+- Bulk variant import/CSV
+- Variant-level stock counts (still just `in_stock` boolean per offer)
