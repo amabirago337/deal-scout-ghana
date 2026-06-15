@@ -543,8 +543,8 @@ function ProductPage() {
           ) : null}
         </div>
         <Card className="p-4 sm:p-6">
-          {product.history.length > 1 ? (
-            <PriceHistoryChart data={product.history} avg={product.deal?.avg_30d} />
+          {scopedHistory.length > 1 ? (
+            <PriceHistoryChart data={scopedHistory.map((h) => ({ date: h.date, price: h.price }))} avg={product.deal?.avg_30d} />
           ) : (
             <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
               Not enough price history yet — check back soon.
