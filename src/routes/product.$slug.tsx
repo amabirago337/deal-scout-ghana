@@ -429,7 +429,7 @@ function ProductPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {product.offers.map((offer: VendorOffer) => {
+              {scopedOffers.map((offer: VendorOffer) => {
                 const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
                 return (
                   <TableRow
