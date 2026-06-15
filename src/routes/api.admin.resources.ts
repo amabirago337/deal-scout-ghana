@@ -153,6 +153,10 @@ function slugify(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+function stableKey(obj: Record<string, string>): string {
+  return Object.keys(obj).sort().map((k) => `${k}=${obj[k]}`).join("|");
+}
+
 
 export const Route = createFileRoute("/api/admin/resources")({
   server: {
