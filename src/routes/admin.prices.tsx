@@ -101,7 +101,11 @@ function PricesAdmin() {
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Price) => {
-    setForm({ id: p.id, product_id: p.product_id, vendor_id: p.vendor_id, price_ghs: String(p.price_ghs), product_url: p.product_url, in_stock: p.in_stock });
+    setForm({
+      id: p.id, product_id: p.product_id, vendor_id: p.vendor_id,
+      variant_id: (p as Price & { variant_id?: string | null }).variant_id ?? "",
+      price_ghs: String(p.price_ghs), product_url: p.product_url, in_stock: p.in_stock,
+    });
     setOpen(true);
   };
 
@@ -111,6 +115,7 @@ function PricesAdmin() {
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         product_id: form.product_id, vendor_id: form.vendor_id,
+        variant_id: form.variant_id || null,
         price_ghs: Number(form.price_ghs), product_url: form.product_url.trim(), in_stock: form.in_stock,
       };
       if (!payload.product_id || !payload.vendor_id) throw new Error("Pick product and vendor");
