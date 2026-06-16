@@ -61,7 +61,7 @@ function classify(
 
 async function runOne(target: Target): Promise<"applied" | "needs_review" | "failed" | "skipped"> {
   const startedAt = new Date().toISOString();
-  const current = await loadCurrentPrice(target.product_id, target.vendor_id);
+  const current = await loadCurrentPrice(target.product_id, target.vendor_id, target.variant_id);
   const oldPrice = current?.price_ghs ?? null;
   const oldStock = current?.in_stock ?? null;
   const oldUrl = current?.product_url ?? null;
@@ -113,10 +113,11 @@ async function runOne(target: Target): Promise<"applied" | "needs_review" | "fai
         .insert({
           product_id: target.product_id,
           vendor_id: target.vendor_id,
+          variant_id: target.variant_id,
           price_ghs: newPrice,
           in_stock: newStock,
           product_url: newUrl,
-        });
+        } as never);
       if (insErr) {
         errorMsg = (errorMsg ? errorMsg + "; " : "") + `insert_failed: ${insErr.message}`;
       } else {
