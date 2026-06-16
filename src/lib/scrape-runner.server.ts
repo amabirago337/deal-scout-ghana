@@ -5,6 +5,7 @@ import { scrape, type ScrapeResult } from "./scraper.server";
 type Target = {
   id: string;
   product_id: string;
+  vendor_id: string;
   variant_id: string | null;
   product_url: string;
   price_selector: string | null;
@@ -25,21 +26,22 @@ const MAX_SWING = 0.5; // 50%
 async function loadTargets(targetIds?: string[]): Promise<Target[]> {
   let q = supabaseAdmin
     .from("scrape_targets")
-    .select("id, product_id, vendor_id, product_url, price_selector, stock_selector, engine")
+    .select("id, product_id, vendor_id, variant_id, product_url, price_selector, stock_selector, engine")
     .eq("enabled", true);
   if (targetIds && targetIds.length) q = q.in("id", targetIds);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  return (data ?? []) as Target[];
+  return (data ?? []) as unknown as Target[];
 }
 
-async function loadCurrentPrice(product_id: string, vendor_id: string) {
-  const { data } = await supabaseAdmin
+async function loadCurrentPrice(product_id: string, vendor_id: string, variant_id: string | null) {
+  let q = supabaseAdmin
     .from("prices")
     .select("id, price_ghs, in_stock, product_url")
     .eq("product_id", product_id)
-    .eq("vendor_id", vendor_id)
-    .maybeSingle();
+    .eq("vendor_id", vendor_id);
+  q = variant_id ? q.eq("variant_id", variant_id) : q.is("variant_id", null);
+  const { data } = await q.maybeSingle();
   return data;
 }
 
