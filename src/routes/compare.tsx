@@ -145,7 +145,7 @@ function ComparePage() {
     );
   }
 
-  const selectedIds = useMemo(() => new Set(search.v.split(",").map((s) => s.trim()).filter(Boolean)), [search.v]);
+  const selectedIds = useMemo(() => new Set(search.v.split(",").map((s: string) => s.trim()).filter(Boolean)), [search.v]);
   const selectedVariants = data.variants.filter((v) => selectedIds.has(v.id)).slice(0, MAX_COMPARE);
   const axes = data.product.attribute_axes.length > 0
     ? data.product.attribute_axes
