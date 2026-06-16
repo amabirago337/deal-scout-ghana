@@ -832,7 +832,7 @@ function PriceAlertSection({
       sub.subscription.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productId]);
+  }, [productId, variantId]);
 
   const refresh = async () => {
     let q = supabase
