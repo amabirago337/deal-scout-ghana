@@ -402,7 +402,26 @@ function ProductPage() {
           )}
 
           {bestOffer ? (
-            <PriceAlertSection productId={product.id} productName={product.name} bestPrice={bestOffer.price_ghs} />
+            <PriceAlertSection
+              productId={product.id}
+              productName={product.name}
+              bestPrice={bestOffer.price_ghs}
+              variantId={selectedVariant?.id ?? null}
+              variantLabel={selectedVariant ? Object.values(selectedVariant.attributes ?? {}).join(" · ") : null}
+            />
+          ) : null}
+
+          {product.variants.length > 1 ? (
+            <div className="mt-4">
+              <Button variant="outline" size="sm" asChild>
+                <Link
+                  to="/compare"
+                  search={{ product: product.slug, v: selectedVariant ? selectedVariant.id : "" }}
+                >
+                  Compare variants side-by-side
+                </Link>
+              </Button>
+            </div>
           ) : null}
         </div>
       </div>
@@ -774,15 +793,19 @@ function PriceAlertSection({
   productId,
   productName,
   bestPrice,
+  variantId,
+  variantLabel,
 }: {
   productId: string;
   productName: string;
   bestPrice: number;
+  variantId: string | null;
+  variantLabel: string | null;
 }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [alerts, setAlerts] = useState<
-    { id: string; target_price_ghs: number; active: boolean; created_at: string }[]
+    { id: string; target_price_ghs: number; active: boolean; created_at: string; variant_id: string | null }[]
   >([]);
   const [target, setTarget] = useState<string>(Math.floor(bestPrice * 0.9).toString());
   const [busy, setBusy] = useState(false);
