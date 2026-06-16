@@ -5,7 +5,7 @@ import { scrape, type ScrapeResult } from "./scraper.server";
 type Target = {
   id: string;
   product_id: string;
-  vendor_id: string;
+  variant_id: string | null;
   product_url: string;
   price_selector: string | null;
   stock_selector: string | null;
