@@ -26,6 +26,7 @@ export const Route = createFileRoute("/admin/scrape-targets")({
 
 type Target = {
   id: string; product_id: string; vendor_id: string;
+  variant_id: string | null;
   product_url: string; price_selector: string | null; stock_selector: string | null;
   engine: "auto" | "firecrawl" | "fetch"; enabled: boolean;
   last_scraped_at: string | null; last_status: string | null;
@@ -34,8 +35,9 @@ type Target = {
   vendors: { name: string; slug: string } | null;
 };
 type Lookup = { products: Array<{ id: string; name: string }>; vendors: Array<{ id: string; name: string }> };
-type Form = { id?: string; product_id: string; vendor_id: string; product_url: string; price_selector: string; stock_selector: string; engine: "auto" | "firecrawl" | "fetch"; enabled: boolean };
-const blank: Form = { product_id: "", vendor_id: "", product_url: "", price_selector: "", stock_selector: "", engine: "auto", enabled: true };
+type VariantOption = { id: string; sku: string; attributes: Record<string, string>; is_default: boolean };
+type Form = { id?: string; product_id: string; vendor_id: string; variant_id: string; product_url: string; price_selector: string; stock_selector: string; engine: "auto" | "firecrawl" | "fetch"; enabled: boolean };
+const blank: Form = { product_id: "", vendor_id: "", variant_id: "", product_url: "", price_selector: "", stock_selector: "", engine: "auto", enabled: true };
 
 function statusBadge(s: string | null) {
   if (!s) return <Badge variant="outline">never</Badge>;
@@ -55,6 +57,17 @@ function ScrapeTargetsAdmin() {
   const [scrapingId, setScrapingId] = useState<string | null>(null);
   const [scrapingAll, setScrapingAll] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ products: [], vendors: [] });
+  const [variants, setVariants] = useState<VariantOption[]>([]);
+
+  // Load variants whenever the selected product changes
+  useEffect(() => {
+    if (!form.product_id) { setVariants([]); return; }
+    let active = true;
+    void adminFetch<{ rows: VariantOption[] }>(`/api/admin/resources?resource=variants&product_id=${form.product_id}&limit=200`)
+      .then((r) => { if (active) setVariants(r.rows ?? []); })
+      .catch(() => { if (active) setVariants([]); });
+    return () => { active = false; };
+  }, [form.product_id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,7 +100,9 @@ function ScrapeTargetsAdmin() {
   function openNew() { setForm(blank); setOpen(true); }
   function openEdit(t: Target) {
     setForm({
-      id: t.id, product_id: t.product_id, vendor_id: t.vendor_id, product_url: t.product_url,
+      id: t.id, product_id: t.product_id, vendor_id: t.vendor_id,
+      variant_id: t.variant_id ?? "",
+      product_url: t.product_url,
       price_selector: t.price_selector ?? "", stock_selector: t.stock_selector ?? "",
       engine: t.engine, enabled: t.enabled,
     });
@@ -98,11 +113,16 @@ function ScrapeTargetsAdmin() {
     if (!form.product_id || !form.vendor_id || !form.product_url) {
       toast.error("Product, vendor and URL are required"); return;
     }
+    if (variants.length > 0 && !form.variant_id) {
+      toast.error("This product has variants — tag the variant this URL sells.");
+      return;
+    }
     setBusy(true);
     try {
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         product_id: form.product_id, vendor_id: form.vendor_id,
+        variant_id: form.variant_id || null,
         product_url: form.product_url,
         price_selector: form.price_selector || null,
         stock_selector: form.stock_selector || null,
@@ -252,6 +272,25 @@ function ScrapeTargetsAdmin() {
                 </Select>
               </div>
             </div>
+            {form.product_id && variants.length > 0 ? (
+              <div>
+                <Label>Variant *</Label>
+                <Select value={form.variant_id} onValueChange={(v) => setForm({ ...form, variant_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="Pick the variant this URL sells" /></SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {variants.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {Object.values(v.attributes ?? {}).join(" · ") || v.sku}
+                        {v.is_default ? " (default)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Scraped prices are attached to the variant you tag here.
+                </p>
+              </div>
+            ) : null}
             <div>
               <Label>Product URL</Label>
               <Input value={form.product_url} onChange={(e) => setForm({ ...form, product_url: e.target.value })} placeholder="https://vendor.com/product/abc" />

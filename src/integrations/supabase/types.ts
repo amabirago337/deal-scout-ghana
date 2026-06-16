@@ -241,6 +241,57 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications_queue: {
+        Row: {
+          attempts: number
+          body: string
+          channel: string
+          created_at: string
+          id: string
+          last_error: string | null
+          link_url: string | null
+          recipient: string
+          sent_at: string | null
+          source: string
+          source_id: string | null
+          status: string
+          subject: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          body: string
+          channel: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          link_url?: string | null
+          recipient: string
+          sent_at?: string | null
+          source: string
+          source_id?: string | null
+          status?: string
+          subject?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          channel?: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          link_url?: string | null
+          recipient?: string
+          sent_at?: string | null
+          source?: string
+          source_id?: string | null
+          status?: string
+          subject?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       price_alerts: {
         Row: {
           active: boolean
@@ -250,6 +301,7 @@ export type Database = {
           product_id: string
           target_price_ghs: number
           user_id: string
+          variant_id: string | null
         }
         Insert: {
           active?: boolean
@@ -259,6 +311,7 @@ export type Database = {
           product_id: string
           target_price_ghs: number
           user_id: string
+          variant_id?: string | null
         }
         Update: {
           active?: boolean
@@ -268,6 +321,7 @@ export type Database = {
           product_id?: string
           target_price_ghs?: number
           user_id?: string
+          variant_id?: string | null
         }
         Relationships: [
           {
@@ -275,6 +329,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
             referencedColumns: ["id"]
           },
         ]
@@ -431,18 +492,21 @@ export type Database = {
           display_name: string | null
           email: string | null
           id: string
+          whatsapp_number: string | null
         }
         Insert: {
           created_at?: string
           display_name?: string | null
           email?: string | null
           id: string
+          whatsapp_number?: string | null
         }
         Update: {
           created_at?: string
           display_name?: string | null
           email?: string | null
           id?: string
+          whatsapp_number?: string | null
         }
         Relationships: []
       }
@@ -467,6 +531,54 @@ export type Database = {
           name?: string
           slug?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      saved_searches: {
+        Row: {
+          active: boolean
+          attributes: Json
+          category: string | null
+          created_at: string
+          id: string
+          label: string | null
+          last_notified_at: string | null
+          max_price_ghs: number | null
+          notify_email: boolean
+          notify_whatsapp: boolean
+          query: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          attributes?: Json
+          category?: string | null
+          created_at?: string
+          id?: string
+          label?: string | null
+          last_notified_at?: string | null
+          max_price_ghs?: number | null
+          notify_email?: boolean
+          notify_whatsapp?: boolean
+          query: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          attributes?: Json
+          category?: string | null
+          created_at?: string
+          id?: string
+          label?: string | null
+          last_notified_at?: string | null
+          max_price_ghs?: number | null
+          notify_email?: boolean
+          notify_whatsapp?: boolean
+          query?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -567,6 +679,7 @@ export type Database = {
           product_url: string
           stock_selector: string | null
           updated_at: string
+          variant_id: string | null
           vendor_id: string
         }
         Insert: {
@@ -583,6 +696,7 @@ export type Database = {
           product_url: string
           stock_selector?: string | null
           updated_at?: string
+          variant_id?: string | null
           vendor_id: string
         }
         Update: {
@@ -599,6 +713,7 @@ export type Database = {
           product_url?: string
           stock_selector?: string | null
           updated_at?: string
+          variant_id?: string | null
           vendor_id?: string
         }
         Relationships: [
@@ -607,6 +722,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scrape_targets_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
             referencedColumns: ["id"]
           },
           {

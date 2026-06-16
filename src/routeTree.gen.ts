@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as DealsRouteImport } from './routes/deals'
+import { Route as CompareRouteImport } from './routes/compare'
 import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -48,9 +50,19 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavedSearchesRoute = SavedSearchesRouteImport.update({
+  id: '/saved-searches',
+  path: '/saved-searches',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DealsRoute = DealsRouteImport.update({
   id: '/deals',
   path: '/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CategoriesRoute = CategoriesRouteImport.update({
@@ -214,7 +226,9 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/alerts': typeof AlertsRoute
   '/categories': typeof CategoriesRoute
+  '/compare': typeof CompareRoute
   '/deals': typeof DealsRoute
+  '/saved-searches': typeof SavedSearchesRoute
   '/search': typeof SearchRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
@@ -248,7 +262,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/categories': typeof CategoriesRoute
+  '/compare': typeof CompareRoute
   '/deals': typeof DealsRoute
+  '/saved-searches': typeof SavedSearchesRoute
   '/search': typeof SearchRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
@@ -284,7 +300,9 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/alerts': typeof AlertsRoute
   '/categories': typeof CategoriesRoute
+  '/compare': typeof CompareRoute
   '/deals': typeof DealsRoute
+  '/saved-searches': typeof SavedSearchesRoute
   '/search': typeof SearchRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
@@ -321,7 +339,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/alerts'
     | '/categories'
+    | '/compare'
     | '/deals'
+    | '/saved-searches'
     | '/search'
     | '/admin/categories'
     | '/admin/clicks'
@@ -355,7 +375,9 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/categories'
+    | '/compare'
     | '/deals'
+    | '/saved-searches'
     | '/search'
     | '/admin/categories'
     | '/admin/clicks'
@@ -390,7 +412,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/alerts'
     | '/categories'
+    | '/compare'
     | '/deals'
+    | '/saved-searches'
     | '/search'
     | '/admin/categories'
     | '/admin/clicks'
@@ -426,7 +450,9 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AlertsRoute: typeof AlertsRoute
   CategoriesRoute: typeof CategoriesRoute
+  CompareRoute: typeof CompareRoute
   DealsRoute: typeof DealsRoute
+  SavedSearchesRoute: typeof SavedSearchesRoute
   SearchRoute: typeof SearchRoute
   ApiAdminRoute: typeof ApiAdminRouteWithChildren
   ApiAlertsRoute: typeof ApiAlertsRoute
@@ -448,11 +474,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saved-searches': {
+      id: '/saved-searches'
+      path: '/saved-searches'
+      fullPath: '/saved-searches'
+      preLoaderRoute: typeof SavedSearchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/deals': {
       id: '/deals'
       path: '/deals'
       fullPath: '/deals'
       preLoaderRoute: typeof DealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/categories': {
@@ -744,7 +784,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AlertsRoute: AlertsRoute,
   CategoriesRoute: CategoriesRoute,
+  CompareRoute: CompareRoute,
   DealsRoute: DealsRoute,
+  SavedSearchesRoute: SavedSearchesRoute,
   SearchRoute: SearchRoute,
   ApiAdminRoute: ApiAdminRouteWithChildren,
   ApiAlertsRoute: ApiAlertsRoute,
@@ -759,12 +801,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
