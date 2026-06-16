@@ -123,13 +123,16 @@ function PricesAdmin() {
   const save = async () => {
     setBusy(true);
     try {
+      if (!form.product_id || !form.vendor_id) throw new Error("Pick product and vendor");
+      if (variants.length > 0 && !form.variant_id) {
+        throw new Error("This product has variants — pick the specific variant this price is for.");
+      }
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         product_id: form.product_id, vendor_id: form.vendor_id,
         variant_id: form.variant_id || null,
         price_ghs: Number(form.price_ghs), product_url: form.product_url.trim(), in_stock: form.in_stock,
       };
-      if (!payload.product_id || !payload.vendor_id) throw new Error("Pick product and vendor");
       if (!payload.price_ghs || payload.price_ghs <= 0) throw new Error("Price must be positive");
       await adminFetch("/api/admin/resources", {
         method: "POST",
@@ -264,11 +267,10 @@ function PricesAdmin() {
               </Select>
             </Field>
             {form.product_id && variants.length > 0 ? (
-              <Field label="Variant" className="sm:col-span-2">
-                <Select value={form.variant_id || "_none"} onValueChange={(v) => setForm({ ...form, variant_id: v === "_none" ? "" : v })}>
-                  <SelectTrigger><SelectValue placeholder="Pick a variant" /></SelectTrigger>
+              <Field label="Variant *" className="sm:col-span-2">
+                <Select value={form.variant_id} onValueChange={(v) => setForm({ ...form, variant_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="Pick the variant this price is for" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="_none">— No variant (product-level)</SelectItem>
                     {variants.map((v) => (
                       <SelectItem key={v.id} value={v.id}>
                         {Object.values(v.attributes ?? {}).join(" · ") || v.sku}
@@ -277,6 +279,9 @@ function PricesAdmin() {
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Each vendor price must be tied to a specific variant (e.g. 256GB · New).
+                </p>
               </Field>
             ) : null}
             <Field label="Vendor">
