@@ -26,6 +26,7 @@ export const Route = createFileRoute("/admin/scrape-targets")({
 
 type Target = {
   id: string; product_id: string; vendor_id: string;
+  variant_id: string | null;
   product_url: string; price_selector: string | null; stock_selector: string | null;
   engine: "auto" | "firecrawl" | "fetch"; enabled: boolean;
   last_scraped_at: string | null; last_status: string | null;
@@ -34,8 +35,9 @@ type Target = {
   vendors: { name: string; slug: string } | null;
 };
 type Lookup = { products: Array<{ id: string; name: string }>; vendors: Array<{ id: string; name: string }> };
-type Form = { id?: string; product_id: string; vendor_id: string; product_url: string; price_selector: string; stock_selector: string; engine: "auto" | "firecrawl" | "fetch"; enabled: boolean };
-const blank: Form = { product_id: "", vendor_id: "", product_url: "", price_selector: "", stock_selector: "", engine: "auto", enabled: true };
+type VariantOption = { id: string; sku: string; attributes: Record<string, string>; is_default: boolean };
+type Form = { id?: string; product_id: string; vendor_id: string; variant_id: string; product_url: string; price_selector: string; stock_selector: string; engine: "auto" | "firecrawl" | "fetch"; enabled: boolean };
+const blank: Form = { product_id: "", vendor_id: "", variant_id: "", product_url: "", price_selector: "", stock_selector: "", engine: "auto", enabled: true };
 
 function statusBadge(s: string | null) {
   if (!s) return <Badge variant="outline">never</Badge>;

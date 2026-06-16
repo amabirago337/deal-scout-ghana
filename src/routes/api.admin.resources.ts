@@ -102,6 +102,7 @@ const scrapeTargetSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
   vendor_id: z.string().uuid(),
+  variant_id: z.string().uuid().nullable().optional(),
   product_url: z.string().url().max(2000),
   price_selector: z.string().max(500).nullable().optional(),
   stock_selector: z.string().max(500).nullable().optional(),
