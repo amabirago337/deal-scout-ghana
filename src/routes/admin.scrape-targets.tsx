@@ -272,6 +272,25 @@ function ScrapeTargetsAdmin() {
                 </Select>
               </div>
             </div>
+            {form.product_id && variants.length > 0 ? (
+              <div>
+                <Label>Variant *</Label>
+                <Select value={form.variant_id} onValueChange={(v) => setForm({ ...form, variant_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="Pick the variant this URL sells" /></SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {variants.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {Object.values(v.attributes ?? {}).join(" · ") || v.sku}
+                        {v.is_default ? " (default)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Scraped prices are attached to the variant you tag here.
+                </p>
+              </div>
+            ) : null}
             <div>
               <Label>Product URL</Label>
               <Input value={form.product_url} onChange={(e) => setForm({ ...form, product_url: e.target.value })} placeholder="https://vendor.com/product/abc" />
