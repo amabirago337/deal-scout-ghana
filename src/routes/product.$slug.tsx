@@ -835,17 +835,21 @@ function PriceAlertSection({
   }, [productId]);
 
   const refresh = async () => {
-    const { data } = await supabase
+    let q = supabase
       .from("price_alerts")
-      .select("id, target_price_ghs, active, created_at")
+      .select("id, target_price_ghs, active, created_at, variant_id")
       .eq("product_id", productId)
       .order("created_at", { ascending: false });
+    q = variantId ? q.eq("variant_id", variantId) : q.is("variant_id", null);
+    const { data } = await q;
+    type Row = { id: string; target_price_ghs: number | string; active: boolean; created_at: string; variant_id: string | null };
     setAlerts(
-      (data ?? []).map((a) => ({
+      ((data ?? []) as Row[]).map((a) => ({
         id: a.id,
         target_price_ghs: Number(a.target_price_ghs),
         active: a.active,
         created_at: a.created_at,
+        variant_id: a.variant_id,
       }))
     );
   };
@@ -864,13 +868,15 @@ function PriceAlertSection({
       user_id: user.id,
       target_price_ghs: value,
       active: true,
-    });
+      variant_id: variantId,
+    } as never);
     setBusy(false);
     if (error) {
       setMsg(error.message);
       return;
     }
-    setMsg(`We'll email you when ${productName} drops below ${formatGHS(value)}.`);
+    const scope = variantLabel ? ` (${variantLabel})` : "";
+    setMsg(`We'll notify you when ${productName}${scope} drops below ${formatGHS(value)}.`);
     await refresh();
   };
 
