@@ -167,7 +167,7 @@ function ComparePage() {
   });
 
   const lowestBest = stats.reduce<number | null>(
-    (min, s) => (s.best && (min == null || s.best.price_ghs < min) ? s.best.price_ghs : min),
+    (min: number | null, s) => (s.best && (min == null || s.best.price_ghs < min) ? s.best.price_ghs : min),
     null
   );
 
@@ -176,7 +176,7 @@ function ComparePage() {
     if (next.has(id)) next.delete(id);
     else if (next.size < MAX_COMPARE) next.add(id);
     else { return; }
-    void navigate({ search: (prev) => ({ ...prev, v: Array.from(next).join(",") }), replace: true });
+    void navigate({ search: (prev: { product: string; v: string }) => ({ ...prev, v: Array.from(next).join(",") }), replace: true });
   };
 
   return (
