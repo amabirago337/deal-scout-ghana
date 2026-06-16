@@ -278,6 +278,7 @@ function AlertsList({ user }: { user: User }) {
                 className="block truncate text-sm font-medium hover:text-primary"
               >
                 {a.product?.name ?? "Removed product"}
+                {a.variant_label ? <span className="ml-1.5 text-xs text-muted-foreground">· {a.variant_label}</span> : null}
               </Link>
               <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                 <span>Notify when below</span>
