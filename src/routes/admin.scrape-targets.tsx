@@ -57,6 +57,17 @@ function ScrapeTargetsAdmin() {
   const [scrapingId, setScrapingId] = useState<string | null>(null);
   const [scrapingAll, setScrapingAll] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ products: [], vendors: [] });
+  const [variants, setVariants] = useState<VariantOption[]>([]);
+
+  // Load variants whenever the selected product changes
+  useEffect(() => {
+    if (!form.product_id) { setVariants([]); return; }
+    let active = true;
+    void adminFetch<{ rows: VariantOption[] }>(`/api/admin/resources?resource=variants&product_id=${form.product_id}&limit=200`)
+      .then((r) => { if (active) setVariants(r.rows ?? []); })
+      .catch(() => { if (active) setVariants([]); });
+    return () => { active = false; };
+  }, [form.product_id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +100,9 @@ function ScrapeTargetsAdmin() {
   function openNew() { setForm(blank); setOpen(true); }
   function openEdit(t: Target) {
     setForm({
-      id: t.id, product_id: t.product_id, vendor_id: t.vendor_id, product_url: t.product_url,
+      id: t.id, product_id: t.product_id, vendor_id: t.vendor_id,
+      variant_id: t.variant_id ?? "",
+      product_url: t.product_url,
       price_selector: t.price_selector ?? "", stock_selector: t.stock_selector ?? "",
       engine: t.engine, enabled: t.enabled,
     });
@@ -100,11 +113,16 @@ function ScrapeTargetsAdmin() {
     if (!form.product_id || !form.vendor_id || !form.product_url) {
       toast.error("Product, vendor and URL are required"); return;
     }
+    if (variants.length > 0 && !form.variant_id) {
+      toast.error("This product has variants — tag the variant this URL sells.");
+      return;
+    }
     setBusy(true);
     try {
       const payload = {
         ...(form.id ? { id: form.id } : {}),
         product_id: form.product_id, vendor_id: form.vendor_id,
+        variant_id: form.variant_id || null,
         product_url: form.product_url,
         price_selector: form.price_selector || null,
         stock_selector: form.stock_selector || null,
