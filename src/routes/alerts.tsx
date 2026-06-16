@@ -27,6 +27,8 @@ type AlertRow = {
   active: boolean;
   created_at: string;
   product_id: string;
+  variant_id: string | null;
+  variant_label: string | null;
   product: { name: string; slug: string; image_url: string | null; brand: string } | null;
 };
 
@@ -63,6 +65,9 @@ function AlertsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             We&apos;ll email you the moment any vendor drops below your target price.
           </p>
+          <div className="mt-2 text-xs">
+            <Link to="/saved-searches" className="text-primary hover:underline">Or set up a saved search →</Link>
+          </div>
         </div>
         {user ? (
           <Button variant="outline" size="sm" onClick={() => supabase.auth.signOut()}>
@@ -173,7 +178,7 @@ function AlertsList({ user }: { user: User }) {
   const refresh = async () => {
     const { data } = await supabase
       .from("price_alerts")
-      .select("id, target_price_ghs, active, created_at, product_id, products(name, slug, image_url, brand)")
+      .select("id, target_price_ghs, active, created_at, product_id, variant_id, products(name, slug, image_url, brand)")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
@@ -183,16 +188,35 @@ function AlertsList({ user }: { user: User }) {
       active: boolean;
       created_at: string;
       product_id: string;
+      variant_id: string | null;
       products: { name: string; slug: string; image_url: string | null; brand: string } | null;
     };
 
+    const rows = (data ?? []) as Row[];
+    const variantIds = Array.from(new Set(rows.map((r) => r.variant_id).filter((v): v is string => !!v)));
+    let labelMap = new Map<string, string>();
+    if (variantIds.length > 0) {
+      const { data: vData } = await supabase
+        .from("variants" as never)
+        .select("id, attributes, sku")
+        .in("id", variantIds);
+      labelMap = new Map(
+        ((vData ?? []) as unknown as Array<{ id: string; attributes: Record<string, string>; sku: string }>).map((v) => [
+          v.id,
+          Object.values(v.attributes ?? {}).join(" · ") || v.sku,
+        ])
+      );
+    }
+
     setAlerts(
-      ((data ?? []) as Row[]).map((r) => ({
+      rows.map((r) => ({
         id: r.id,
         target_price_ghs: Number(r.target_price_ghs),
         active: r.active,
         created_at: r.created_at,
         product_id: r.product_id,
+        variant_id: r.variant_id,
+        variant_label: r.variant_id ? labelMap.get(r.variant_id) ?? null : null,
         product: r.products,
       }))
     );
