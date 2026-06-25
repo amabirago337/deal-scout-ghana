@@ -110,6 +110,12 @@ function ProductsAdmin() {
   const [addingCategory, setAddingCategory] = useState(false);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [variantsBusy, setVariantsBusy] = useState(false);
+  const [axisLibrary, setAxisLibrary] = useState<AxisDef[]>([]);
+  const [addAxisOpen, setAddAxisOpen] = useState(false);
+  const [newAxisName, setNewAxisName] = useState("");
+  const [newAxisValues, setNewAxisValues] = useState("");
+  const [addingAxis, setAddingAxis] = useState(false);
+  const [pendingAxisRow, setPendingAxisRow] = useState<number | null>(null);
 
   const loadVariants = useCallback(async (productId: string) => {
     setVariants([]);
