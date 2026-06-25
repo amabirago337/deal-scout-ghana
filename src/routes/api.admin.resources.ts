@@ -371,6 +371,16 @@ export const Route = createFileRoute("/api/admin/resources")({
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
         }
 
+        if (resource === "attribute_axes") {
+          let query = (sb.from as unknown as (t: string) => any)("attribute_axes")
+            .select("*", { count: "exact" })
+            .order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
           return jsonResponse({ error: "unknown_resource" }, 400);
         };
         // Seed a signed CSRF token on safe authenticated requests so writes can echo it.
