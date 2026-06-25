@@ -98,6 +98,13 @@ const categorySchema = z.object({
   parent_id: z.string().uuid().nullable().optional(),
 });
 
+const attributeAxisSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(80),
+  slug: z.string().min(1).max(80).optional(),
+  default_values: z.array(z.string().min(1).max(80)).max(200).optional(),
+});
+
 const scrapeTargetSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
