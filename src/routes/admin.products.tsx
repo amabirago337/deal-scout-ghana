@@ -560,7 +560,7 @@ function ProductsAdmin() {
                 <div>
                   <Label className="text-xs">Variant axes</Label>
                   <p className="text-[11px] text-muted-foreground">
-                    Define dimensions (e.g. Storage, Condition). On save, one variant is generated per combination.
+                    Pick an axis from your library (e.g. Condition, Storage). Each axis can hold multiple values for this product. On save, one variant is generated per combination.
                   </p>
                 </div>
                 <Button type="button" size="sm" variant="outline"
@@ -570,34 +570,32 @@ function ProductsAdmin() {
               </div>
               {form.axes.length === 0 ? (
                 <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                  No variants. Add an axis like &quot;Storage&quot; with values &quot;128GB, 256GB&quot; or &quot;Condition&quot; with &quot;New, Used&quot;.
+                  No variants. Add an axis like &quot;Condition&quot; with values &quot;New, Used&quot; or &quot;Storage&quot; with &quot;128GB, 256GB&quot;.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {form.axes.map((axis, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_1fr_2fr_auto] items-center gap-2">
+                  {form.axes.map((axis, i) => {
+                    const usedSlugs = new Set(form.axes.map((a, idx) => idx === i ? null : a.slug).filter(Boolean) as string[]);
+                    return (
+                    <div key={i} className="grid grid-cols-[1fr_2fr_auto] items-center gap-2">
+                      <Select
+                        value={axis.slug || undefined}
+                        onValueChange={(v) => onAxisSelect(i, v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Pick axis…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {axisLibrary
+                            .filter((def) => def.slug === axis.slug || !usedSlugs.has(def.slug))
+                            .map((def) => (
+                              <SelectItem key={def.slug} value={def.slug}>{def.name}</SelectItem>
+                            ))}
+                          <SelectItem value={ADD_AXIS_SENTINEL}>+ New axis…</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <Input
-                        placeholder="Axis key (e.g. storage)"
-                        value={axis.slug}
-                        onChange={(e) =>
-                          setForm((f) => ({
-                            ...f,
-                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, slug: e.target.value } : a)),
-                          }))
-                        }
-                      />
-                      <Input
-                        placeholder="Label (e.g. Storage)"
-                        value={axis.name}
-                        onChange={(e) =>
-                          setForm((f) => ({
-                            ...f,
-                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, name: e.target.value } : a)),
-                          }))
-                        }
-                      />
-                      <Input
-                        placeholder="Values, comma-separated (e.g. 128GB, 256GB)"
+                        placeholder="Values for this product, comma-separated (e.g. New, Used)"
                         value={axis.valuesText}
                         onChange={(e) =>
                           setForm((f) => ({
@@ -613,7 +611,8 @@ function ProductsAdmin() {
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
