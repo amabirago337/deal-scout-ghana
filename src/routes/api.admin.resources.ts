@@ -729,6 +729,34 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
         }
 
+        if (resource === "attribute_axes") {
+          const sbAny = sb as unknown as { from: (t: string) => any };
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string; default_values?: string[] };
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sbAny.from("attribute_axes").insert({
+              name: p.name.trim(), slug, default_values: p.default_values ?? [],
+            }).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string; default_values?: string[] };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            if (p.default_values) updates.default_values = p.default_values;
+            const { data, error } = await sbAny.from("attribute_axes").update(updates).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sbAny.from("attribute_axes").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
+          }
+        }
+
           return jsonResponse({ error: "unknown_action" }, 400);
         }),
     },
