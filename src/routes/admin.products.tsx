@@ -198,8 +198,15 @@ function ProductsAdmin() {
     } catch (e) { console.warn("categories load failed", e); }
   }, []);
 
+  const loadAxisLibrary = useCallback(async () => {
+    try {
+      const r = await adminFetch<{ rows: AxisDef[] }>(`/api/admin/resources?resource=attribute_axes&limit=500`);
+      setAxisLibrary(r.rows ?? []);
+    } catch (e) { console.warn("axis library load failed", e); }
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadBrands(); void loadCategories(); }, [loadBrands, loadCategories]);
+  useEffect(() => { void loadBrands(); void loadCategories(); void loadAxisLibrary(); }, [loadBrands, loadCategories, loadAxisLibrary]);
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Product) => {
