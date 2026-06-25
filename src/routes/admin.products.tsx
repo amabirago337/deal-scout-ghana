@@ -35,6 +35,7 @@ type Category = { id: string; name: string; slug: string; sort_order: number; pa
 type SpecRow = { key: string; value: string };
 type Axis = { slug: string; name: string; values: string[] };
 type AxisDraft = { slug: string; name: string; valuesText: string };
+type AxisDef = { id: string; slug: string; name: string; default_values: string[] };
 type Variant = {
   id: string;
   product_id: string;
