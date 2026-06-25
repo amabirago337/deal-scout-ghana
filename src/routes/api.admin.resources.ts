@@ -155,6 +155,9 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("variants"), action: z.literal("update"), payload: variantSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("variants"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("variants"), action: z.literal("regenerate"), payload: z.object({ product_id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("attribute_axes"), action: z.literal("create"), payload: attributeAxisSchema }),
+  z.object({ resource: z.literal("attribute_axes"), action: z.literal("update"), payload: attributeAxisSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("attribute_axes"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
 function slugify(name: string): string {
