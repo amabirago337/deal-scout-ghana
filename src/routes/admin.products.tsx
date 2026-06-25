@@ -705,6 +705,34 @@ function ProductsAdmin() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={addAxisOpen} onOpenChange={(o) => { setAddAxisOpen(o); if (!o) setPendingAxisRow(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add a new axis</DialogTitle></DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Axes are reusable across products. Example: <strong>Condition</strong> with values <em>New, Used</em>.
+          </p>
+          <Field label="Axis name">
+            <Input
+              autoFocus value={newAxisName} onChange={(e) => setNewAxisName(e.target.value)}
+              placeholder="e.g. Condition"
+            />
+          </Field>
+          <Field label="Default values (optional, comma-separated)">
+            <Input
+              value={newAxisValues} onChange={(e) => setNewAxisValues(e.target.value)}
+              placeholder="e.g. New, Used, Refurbished"
+              onKeyDown={(e) => { if (e.key === "Enter") void submitNewAxis(); }}
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAddAxisOpen(false)} disabled={addingAxis}>Cancel</Button>
+            <Button onClick={submitNewAxis} disabled={addingAxis || !newAxisName.trim()}>
+              {addingAxis && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add axis
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
