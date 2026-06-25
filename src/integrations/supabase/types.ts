@@ -44,6 +44,33 @@ export type Database = {
         }
         Relationships: []
       }
+      attribute_axes: {
+        Row: {
+          created_at: string
+          default_values: string[]
+          id: string
+          name: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          default_values?: string[]
+          id?: string
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          default_values?: string[]
+          id?: string
+          name?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       brands: {
         Row: {
           created_at: string
