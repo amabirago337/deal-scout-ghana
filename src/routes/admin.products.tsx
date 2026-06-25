@@ -35,6 +35,7 @@ type Category = { id: string; name: string; slug: string; sort_order: number; pa
 type SpecRow = { key: string; value: string };
 type Axis = { slug: string; name: string; values: string[] };
 type AxisDraft = { slug: string; name: string; valuesText: string };
+type AxisDef = { id: string; slug: string; name: string; default_values: string[] };
 type Variant = {
   id: string;
   product_id: string;
@@ -59,6 +60,7 @@ type FormState = {
 const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [], axes: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
 const ADD_CATEGORY_SENTINEL = "__add_category__";
+const ADD_AXIS_SENTINEL = "__add_axis__";
 
 function specsObjectToRows(obj: Record<string, unknown>): SpecRow[] {
   return Object.entries(obj ?? {}).map(([key, value]) => ({
@@ -108,6 +110,12 @@ function ProductsAdmin() {
   const [addingCategory, setAddingCategory] = useState(false);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [variantsBusy, setVariantsBusy] = useState(false);
+  const [axisLibrary, setAxisLibrary] = useState<AxisDef[]>([]);
+  const [addAxisOpen, setAddAxisOpen] = useState(false);
+  const [newAxisName, setNewAxisName] = useState("");
+  const [newAxisValues, setNewAxisValues] = useState("");
+  const [addingAxis, setAddingAxis] = useState(false);
+  const [pendingAxisRow, setPendingAxisRow] = useState<number | null>(null);
 
   const loadVariants = useCallback(async (productId: string) => {
     setVariants([]);
@@ -190,8 +198,15 @@ function ProductsAdmin() {
     } catch (e) { console.warn("categories load failed", e); }
   }, []);
 
+  const loadAxisLibrary = useCallback(async () => {
+    try {
+      const r = await adminFetch<{ rows: AxisDef[] }>(`/api/admin/resources?resource=attribute_axes&limit=500`);
+      setAxisLibrary(r.rows ?? []);
+    } catch (e) { console.warn("axis library load failed", e); }
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadBrands(); void loadCategories(); }, [loadBrands, loadCategories]);
+  useEffect(() => { void loadBrands(); void loadCategories(); void loadAxisLibrary(); }, [loadBrands, loadCategories, loadAxisLibrary]);
 
   const openNew = () => { setForm(blank); setOpen(true); };
   const openEdit = (p: Product) => {
@@ -255,6 +270,53 @@ function ProductsAdmin() {
       toast.success("Category added");
     } catch (e) { toast.error((e as Error).message); } finally { setAddingCategory(false); }
   };
+
+  const onAxisSelect = (rowIdx: number, slug: string) => {
+    if (slug === ADD_AXIS_SENTINEL) {
+      setPendingAxisRow(rowIdx);
+      setNewAxisName("");
+      setNewAxisValues("");
+      setAddAxisOpen(true);
+      return;
+    }
+    const def = axisLibrary.find((a) => a.slug === slug);
+    if (!def) return;
+    setForm((f) => ({
+      ...f,
+      axes: f.axes.map((a, idx) => idx === rowIdx ? {
+        slug: def.slug,
+        name: def.name,
+        // Pre-fill with the axis's default values only if the row is still empty.
+        valuesText: a.valuesText.trim() ? a.valuesText : def.default_values.join(", "),
+      } : a),
+    }));
+  };
+
+  const submitNewAxis = async () => {
+    const name = newAxisName.trim();
+    if (!name) return;
+    setAddingAxis(true);
+    try {
+      const defaults = newAxisValues.split(",").map((v) => v.trim()).filter(Boolean);
+      const r = await adminFetch<{ row: AxisDef }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "attribute_axes", action: "create", payload: { name, default_values: defaults } }),
+      });
+      setAxisLibrary((prev) => [...prev, r.row].sort((a, b) => a.name.localeCompare(b.name)));
+      const targetIdx = pendingAxisRow;
+      setForm((f) => {
+        const axes = [...f.axes];
+        const draft: AxisDraft = { slug: r.row.slug, name: r.row.name, valuesText: r.row.default_values.join(", ") };
+        if (targetIdx == null || targetIdx >= axes.length) axes.push(draft);
+        else axes[targetIdx] = { ...axes[targetIdx], ...draft, valuesText: axes[targetIdx].valuesText.trim() ? axes[targetIdx].valuesText : draft.valuesText };
+        return { ...f, axes };
+      });
+      setAddAxisOpen(false);
+      setPendingAxisRow(null);
+      toast.success("Axis added to library");
+    } catch (e) { toast.error((e as Error).message); } finally { setAddingAxis(false); }
+  };
+
 
   const save = async () => {
     setBusy(true);
@@ -498,7 +560,7 @@ function ProductsAdmin() {
                 <div>
                   <Label className="text-xs">Variant axes</Label>
                   <p className="text-[11px] text-muted-foreground">
-                    Define dimensions (e.g. Storage, Condition). On save, one variant is generated per combination.
+                    Pick an axis from your library (e.g. Condition, Storage). Each axis can hold multiple values for this product. On save, one variant is generated per combination.
                   </p>
                 </div>
                 <Button type="button" size="sm" variant="outline"
@@ -508,34 +570,32 @@ function ProductsAdmin() {
               </div>
               {form.axes.length === 0 ? (
                 <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                  No variants. Add an axis like &quot;Storage&quot; with values &quot;128GB, 256GB&quot; or &quot;Condition&quot; with &quot;New, Used&quot;.
+                  No variants. Add an axis like &quot;Condition&quot; with values &quot;New, Used&quot; or &quot;Storage&quot; with &quot;128GB, 256GB&quot;.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {form.axes.map((axis, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_1fr_2fr_auto] items-center gap-2">
+                  {form.axes.map((axis, i) => {
+                    const usedSlugs = new Set(form.axes.map((a, idx) => idx === i ? null : a.slug).filter(Boolean) as string[]);
+                    return (
+                    <div key={i} className="grid grid-cols-[1fr_2fr_auto] items-center gap-2">
+                      <Select
+                        value={axis.slug || undefined}
+                        onValueChange={(v) => onAxisSelect(i, v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Pick axis…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {axisLibrary
+                            .filter((def) => def.slug === axis.slug || !usedSlugs.has(def.slug))
+                            .map((def) => (
+                              <SelectItem key={def.slug} value={def.slug}>{def.name}</SelectItem>
+                            ))}
+                          <SelectItem value={ADD_AXIS_SENTINEL}>+ New axis…</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <Input
-                        placeholder="Axis key (e.g. storage)"
-                        value={axis.slug}
-                        onChange={(e) =>
-                          setForm((f) => ({
-                            ...f,
-                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, slug: e.target.value } : a)),
-                          }))
-                        }
-                      />
-                      <Input
-                        placeholder="Label (e.g. Storage)"
-                        value={axis.name}
-                        onChange={(e) =>
-                          setForm((f) => ({
-                            ...f,
-                            axes: f.axes.map((a, idx) => (idx === i ? { ...a, name: e.target.value } : a)),
-                          }))
-                        }
-                      />
-                      <Input
-                        placeholder="Values, comma-separated (e.g. 128GB, 256GB)"
+                        placeholder="Values for this product, comma-separated (e.g. New, Used)"
                         value={axis.valuesText}
                         onChange={(e) =>
                           setForm((f) => ({
@@ -551,7 +611,8 @@ function ProductsAdmin() {
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -640,6 +701,34 @@ function ProductsAdmin() {
             <Button variant="ghost" onClick={() => setAddCategoryOpen(false)} disabled={addingCategory}>Cancel</Button>
             <Button onClick={submitNewCategory} disabled={addingCategory || !newCategory.trim()}>
               {addingCategory && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add category
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addAxisOpen} onOpenChange={(o) => { setAddAxisOpen(o); if (!o) setPendingAxisRow(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add a new axis</DialogTitle></DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Axes are reusable across products. Example: <strong>Condition</strong> with values <em>New, Used</em>.
+          </p>
+          <Field label="Axis name">
+            <Input
+              autoFocus value={newAxisName} onChange={(e) => setNewAxisName(e.target.value)}
+              placeholder="e.g. Condition"
+            />
+          </Field>
+          <Field label="Default values (optional, comma-separated)">
+            <Input
+              value={newAxisValues} onChange={(e) => setNewAxisValues(e.target.value)}
+              placeholder="e.g. New, Used, Refurbished"
+              onKeyDown={(e) => { if (e.key === "Enter") void submitNewAxis(); }}
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAddAxisOpen(false)} disabled={addingAxis}>Cancel</Button>
+            <Button onClick={submitNewAxis} disabled={addingAxis || !newAxisName.trim()}>
+              {addingAxis && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Add axis
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -98,6 +98,13 @@ const categorySchema = z.object({
   parent_id: z.string().uuid().nullable().optional(),
 });
 
+const attributeAxisSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(80),
+  slug: z.string().min(1).max(80).optional(),
+  default_values: z.array(z.string().min(1).max(80)).max(200).optional(),
+});
+
 const scrapeTargetSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid(),
@@ -148,6 +155,9 @@ const actionSchema = z.union([
   z.object({ resource: z.literal("variants"), action: z.literal("update"), payload: variantSchema.extend({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("variants"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
   z.object({ resource: z.literal("variants"), action: z.literal("regenerate"), payload: z.object({ product_id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("attribute_axes"), action: z.literal("create"), payload: attributeAxisSchema }),
+  z.object({ resource: z.literal("attribute_axes"), action: z.literal("update"), payload: attributeAxisSchema.extend({ id: z.string().uuid() }) }),
+  z.object({ resource: z.literal("attribute_axes"), action: z.literal("delete"), payload: z.object({ id: z.string().uuid() }) }),
 ]);
 
 function slugify(name: string): string {
@@ -356,6 +366,16 @@ export const Route = createFileRoute("/api/admin/resources")({
           if (productId) query = query.eq("product_id", productId);
           if (vendorId) query = query.eq("vendor_id", vendorId);
           if (since) query = query.gte("started_at", since);
+          const { data, count, error } = await query.range(offset, offset + limit - 1);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ rows: data ?? [], total: count ?? 0 });
+        }
+
+        if (resource === "attribute_axes") {
+          let query = (sb.from as unknown as (t: string) => any)("attribute_axes")
+            .select("*", { count: "exact" })
+            .order("name");
+          if (q) query = query.ilike("name", `%${q}%`);
           const { data, count, error } = await query.range(offset, offset + limit - 1);
           if (error) return jsonResponse({ error: error.message }, 500);
           return jsonResponse({ rows: data ?? [], total: count ?? 0 });
@@ -706,6 +726,34 @@ export const Route = createFileRoute("/api/admin/resources")({
               if (insErr) return jsonResponse({ error: insErr.message }, 400);
             }
             return jsonResponse({ success: true, created: toInsert.length, skipped: combos.length - toInsert.length });
+          }
+        }
+
+        if (resource === "attribute_axes") {
+          const sbAny = sb as unknown as { from: (t: string) => any };
+          if (action === "create") {
+            const p = payload as { name: string; slug?: string; default_values?: string[] };
+            const slug = (p.slug && p.slug.trim()) || slugify(p.name);
+            if (!slug) return jsonResponse({ error: "invalid_slug" }, 400);
+            const { data, error } = await sbAny.from("attribute_axes").insert({
+              name: p.name.trim(), slug, default_values: p.default_values ?? [],
+            }).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "update") {
+            const p = payload as { id: string; name: string; slug?: string; default_values?: string[] };
+            const updates: Record<string, unknown> = { name: p.name.trim() };
+            if (p.slug && p.slug.trim()) updates.slug = p.slug.trim();
+            if (p.default_values) updates.default_values = p.default_values;
+            const { data, error } = await sbAny.from("attribute_axes").update(updates).eq("id", p.id).select().single();
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ row: data });
+          }
+          if (action === "delete") {
+            const { error } = await sbAny.from("attribute_axes").delete().eq("id", (payload as { id: string }).id);
+            if (error) return jsonResponse({ error: error.message }, 400);
+            return jsonResponse({ success: true });
           }
         }
 
