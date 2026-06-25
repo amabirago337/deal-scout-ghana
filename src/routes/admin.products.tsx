@@ -60,6 +60,7 @@ type FormState = {
 const blank: FormState = { slug: "", name: "", brand: "", categories: [], image_url: "", description: "", specs: [], axes: [] };
 const ADD_BRAND_SENTINEL = "__add_brand__";
 const ADD_CATEGORY_SENTINEL = "__add_category__";
+const ADD_AXIS_SENTINEL = "__add_axis__";
 
 function specsObjectToRows(obj: Record<string, unknown>): SpecRow[] {
   return Object.entries(obj ?? {}).map(([key, value]) => ({
