@@ -271,6 +271,53 @@ function ProductsAdmin() {
     } catch (e) { toast.error((e as Error).message); } finally { setAddingCategory(false); }
   };
 
+  const onAxisSelect = (rowIdx: number, slug: string) => {
+    if (slug === ADD_AXIS_SENTINEL) {
+      setPendingAxisRow(rowIdx);
+      setNewAxisName("");
+      setNewAxisValues("");
+      setAddAxisOpen(true);
+      return;
+    }
+    const def = axisLibrary.find((a) => a.slug === slug);
+    if (!def) return;
+    setForm((f) => ({
+      ...f,
+      axes: f.axes.map((a, idx) => idx === rowIdx ? {
+        slug: def.slug,
+        name: def.name,
+        // Pre-fill with the axis's default values only if the row is still empty.
+        valuesText: a.valuesText.trim() ? a.valuesText : def.default_values.join(", "),
+      } : a),
+    }));
+  };
+
+  const submitNewAxis = async () => {
+    const name = newAxisName.trim();
+    if (!name) return;
+    setAddingAxis(true);
+    try {
+      const defaults = newAxisValues.split(",").map((v) => v.trim()).filter(Boolean);
+      const r = await adminFetch<{ row: AxisDef }>("/api/admin/resources", {
+        method: "POST",
+        body: JSON.stringify({ resource: "attribute_axes", action: "create", payload: { name, default_values: defaults } }),
+      });
+      setAxisLibrary((prev) => [...prev, r.row].sort((a, b) => a.name.localeCompare(b.name)));
+      const targetIdx = pendingAxisRow;
+      setForm((f) => {
+        const axes = [...f.axes];
+        const draft: AxisDraft = { slug: r.row.slug, name: r.row.name, valuesText: r.row.default_values.join(", ") };
+        if (targetIdx == null || targetIdx >= axes.length) axes.push(draft);
+        else axes[targetIdx] = { ...axes[targetIdx], ...draft, valuesText: axes[targetIdx].valuesText.trim() ? axes[targetIdx].valuesText : draft.valuesText };
+        return { ...f, axes };
+      });
+      setAddAxisOpen(false);
+      setPendingAxisRow(null);
+      toast.success("Axis added to library");
+    } catch (e) { toast.error((e as Error).message); } finally { setAddingAxis(false); }
+  };
+
+
   const save = async () => {
     setBusy(true);
     try {
