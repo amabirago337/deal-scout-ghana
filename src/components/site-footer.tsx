@@ -11,7 +11,7 @@ export function SiteFooter() {
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">
                 <Tag className="h-3.5 w-3.5" strokeWidth={2.75} />
               </span>
-              PriceWise<span className="text-primary">GH</span>
+              <span>PriceWise<span className="text-primary">GH</span></span>
             </div>
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               Ghana&apos;s independent price-comparison service. We track vendor prices daily so you
