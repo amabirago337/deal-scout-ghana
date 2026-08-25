@@ -1,62 +1,71 @@
 import { Link } from "@tanstack/react-router";
-import { Search, Bell, Tag, LayoutGrid, Flame } from "lucide-react";
+import { Search, Bell, LayoutGrid, Flame, GitCompareArrows, Bookmark, ArrowRight } from "lucide-react";
+
+const navLinks = [
+  { to: "/categories", label: "Categories", icon: LayoutGrid },
+  { to: "/deals", label: "Deals", icon: Flame },
+  { to: "/compare", label: "Compare", icon: GitCompareArrows },
+  { to: "/saved-searches", label: "Saved searches", icon: Bookmark },
+  { to: "/alerts", label: "Price alerts", icon: Bell },
+] as const;
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-5 sm:px-6">
-        <Link to="/" className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <Tag className="h-4 w-4" strokeWidth={2.75} />
-          </span>
-          <span className="hidden sm:inline">
-            PriceWise<span className="text-primary">GH</span>
+    <header className="sticky top-0 z-40 bg-background">
+      <div className="mx-auto flex h-[72px] max-w-[1400px] items-center gap-4 px-4 sm:px-8">
+        <Link to="/" className="flex shrink-0 items-center gap-1 text-xl font-extrabold tracking-tighter">
+          <span className="display">PriceWise</span>
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-pink text-[11px] font-extrabold text-foreground">
+            GH
           </span>
         </Link>
 
-        <form action="/search" method="get" className="relative flex-1 sm:max-w-2xl">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <form action="/search" method="get" className="relative flex-1 sm:max-w-3xl">
           <input
             name="q"
             type="search"
-            placeholder="Search for a product, brand or category…"
-            className="h-11 w-full rounded-full border border-input bg-surface pl-11 pr-24 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:bg-background focus:ring-4 focus:ring-primary/10"
+            placeholder="Search 1000s of products…"
+            className="h-12 w-full rounded-full border-[1.5px] border-foreground bg-card pl-5 pr-14 text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-4 focus:ring-pink/50"
           />
           <button
             type="submit"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            aria-label="Search"
+            className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90"
           >
-            Search
+            <Search className="h-4 w-4" strokeWidth={2.5} />
           </button>
         </form>
 
-        <nav className="ml-auto hidden items-center gap-1 text-sm font-medium md:flex">
-          <Link
-            to="/categories"
-            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            activeProps={{ className: "text-primary bg-accent" }}
-          >
-            <LayoutGrid className="h-4 w-4" />
-            Categories
-          </Link>
-          <Link
-            to="/deals"
-            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            activeProps={{ className: "text-primary bg-accent" }}
-          >
-            <Flame className="h-4 w-4" />
-            Deals
-          </Link>
+        <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
           <Link
             to="/alerts"
-            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            activeProps={{ className: "text-primary bg-accent" }}
+            className="btn-outline-ink inline-flex items-center gap-2 px-4 py-2 text-sm"
           >
-            <Bell className="h-4 w-4" />
-            Alerts
+            <Bell className="h-4 w-4" strokeWidth={2.5} />
+            My alerts
           </Link>
-        </nav>
+          <Link to="/deals" className="btn-ink inline-flex items-center gap-1.5 px-4 py-2 text-sm">
+            Today&apos;s deals
+            <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+          </Link>
+        </div>
       </div>
+
+      <nav className="border-y border-border bg-card">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-1 overflow-x-auto px-4 py-1.5 sm:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {navLinks.map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              className="flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold tracking-tight text-foreground transition-colors hover:bg-secondary"
+              activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary" }}
+            >
+              <l.icon className="h-4 w-4" strokeWidth={2.5} />
+              {l.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
     </header>
   );
 }
