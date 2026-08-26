@@ -4,7 +4,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers } from "lucide-react";
+import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers, ChevronLeft, ChevronRight } from "lucide-react";
 import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
 import { AlertModal } from "@/components/alert-modal";
 
