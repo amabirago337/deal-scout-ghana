@@ -93,6 +93,7 @@ const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"
 
 function HomePage() {
   const { trending, stats, topCategories, totalCategoryCount } = Route.useLoaderData();
+  const categoryScrollRef = useRef<HTMLDivElement>(null);
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
 
   const shownCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
