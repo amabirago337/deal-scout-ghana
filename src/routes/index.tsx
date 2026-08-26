@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers } from "lucide-react";
+import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers, ChevronLeft, ChevronRight } from "lucide-react";
 import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
 import { AlertModal } from "@/components/alert-modal";
 
@@ -87,11 +87,13 @@ export const Route = createFileRoute("/")({
 });
 
 const MAX_HOME_CATEGORIES = 10;
+const CATEGORY_CARD_WIDTH = 160; // px
 
 const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"] as const;
 
 function HomePage() {
   const { trending, stats, topCategories, totalCategoryCount } = Route.useLoaderData();
+  const categoryScrollRef = useRef<HTMLDivElement>(null);
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
 
   const shownCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
@@ -166,53 +168,84 @@ function HomePage() {
       <section className="pt-16">
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className="text-2xl sm:text-4xl">Browse categories</h2>
-          {hasMore && (
-            <Link
-              to="/categories"
-              className="btn-outline-ink inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-sm"
+          <div className="hidden items-center gap-2 sm:flex">
+            <button
+              type="button"
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: -CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
+              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
+              aria-label="Scroll categories left"
             >
-              See all <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
-            </Link>
-          )}
+              <ChevronLeft className="h-5 w-5" strokeWidth={2.5} />
+            </button>
+            <button
+              type="button"
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
+              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
+              aria-label="Scroll categories right"
+            >
+              <ChevronRight className="h-5 w-5" strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
         {shownCategories.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-input bg-card p-10 text-center text-sm text-muted-foreground">
             No categories yet — admins can add them in the dashboard.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            {shownCategories.map((c: { slug: string; name: string; productCount: number }, i: number) => (
-              <Link
-                key={c.slug}
-                to="/category/$slug"
-                params={{ slug: c.slug }}
-                className="tile-lift group flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center"
-              >
-                <span
-                  className={`grid h-16 w-16 place-items-center rounded-full text-foreground ${TILE_TINTS[i % TILE_TINTS.length]}`}
+          <div className="relative">
+            <div
+              ref={categoryScrollRef}
+              className="flex gap-3 overflow-x-auto scroll-smooth py-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {shownCategories.map((c: { slug: string; name: string; productCount: number }, i: number) => (
+                <Link
+                  key={c.slug}
+                  to="/category/$slug"
+                  params={{ slug: c.slug }}
+                  className="tile-lift group flex w-[160px] min-w-[160px] snap-start flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center"
                 >
-                  <TagIcon className="h-6 w-6" strokeWidth={2.25} />
-                </span>
-                <span className="text-sm font-bold capitalize leading-snug tracking-tight">{c.name}</span>
-                <span className="tabular -mt-3 text-xs font-medium text-muted-foreground">
-                  {c.productCount} {c.productCount === 1 ? "product" : "products"}
-                </span>
-              </Link>
-            ))}
-            {hasMore && (
-              <Link
-                to="/categories"
-                className="tile-lift group flex flex-col items-center gap-4 rounded-2xl border border-dashed border-input bg-card p-6 text-center"
-              >
-                <span className="grid h-16 w-16 place-items-center rounded-full bg-secondary text-foreground">
-                  <Layers className="h-6 w-6" strokeWidth={2.25} />
-                </span>
-                <span className="text-sm font-bold tracking-tight">See more</span>
-                <span className="-mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                  All categories <ArrowRight className="h-3 w-3" />
-                </span>
-              </Link>
-            )}
+                  <span
+                    className={`grid h-16 w-16 place-items-center rounded-full text-foreground ${TILE_TINTS[i % TILE_TINTS.length]}`}
+                  >
+                    <TagIcon className="h-6 w-6" strokeWidth={2.25} />
+                  </span>
+                  <span className="text-sm font-bold capitalize leading-snug tracking-tight">{c.name}</span>
+                  <span className="tabular -mt-3 text-xs font-medium text-muted-foreground">
+                    {c.productCount} {c.productCount === 1 ? "product" : "products"}
+                  </span>
+                </Link>
+              ))}
+              {hasMore && (
+                <Link
+                  to="/categories"
+                  className="tile-lift group flex w-[160px] min-w-[160px] snap-start flex-col items-center gap-4 rounded-2xl border border-dashed border-input bg-card p-6 text-center"
+                >
+                  <span className="grid h-16 w-16 place-items-center rounded-full bg-secondary text-foreground">
+                    <Layers className="h-6 w-6" strokeWidth={2.25} />
+                  </span>
+                  <span className="text-sm font-bold tracking-tight">See more</span>
+                  <span className="-mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                    All categories <ArrowRight className="h-3 w-3" />
+                  </span>
+                </Link>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: -CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
+              className="absolute left-0 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted sm:hidden"
+              aria-label="Scroll categories left"
+            >
+              <ChevronLeft className="h-5 w-5" strokeWidth={2.5} />
+            </button>
+            <button
+              type="button"
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
+              className="absolute right-0 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted sm:hidden"
+              aria-label="Scroll categories right"
+            >
+              <ChevronRight className="h-5 w-5" strokeWidth={2.5} />
+            </button>
           </div>
         )}
       </section>
