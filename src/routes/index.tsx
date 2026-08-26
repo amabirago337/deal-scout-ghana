@@ -87,6 +87,7 @@ export const Route = createFileRoute("/")({
 });
 
 const MAX_HOME_CATEGORIES = 10;
+const CATEGORY_CARD_WIDTH = 160; // px
 
 const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"] as const;
 
