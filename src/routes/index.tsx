@@ -171,7 +171,7 @@ function HomePage() {
           <div className="hidden items-center gap-2 sm:flex">
             <button
               type="button"
-              onClick={() => categoryScrollRef.current?.scrollBy({ left: -cardWidth * 2, behavior: "smooth" })}
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: -CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
               className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
               aria-label="Scroll categories left"
             >
@@ -179,7 +179,7 @@ function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => categoryScrollRef.current?.scrollBy({ left: cardWidth * 2, behavior: "smooth" })}
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
               className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
               aria-label="Scroll categories right"
             >
@@ -232,7 +232,7 @@ function HomePage() {
             </div>
             <button
               type="button"
-              onClick={() => categoryScrollRef.current?.scrollBy({ left: -cardWidth * 2, behavior: "smooth" })}
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: -CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
               className="absolute left-0 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted sm:hidden"
               aria-label="Scroll categories left"
             >
@@ -240,7 +240,7 @@ function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => categoryScrollRef.current?.scrollBy({ left: cardWidth * 2, behavior: "smooth" })}
+              onClick={() => categoryScrollRef.current?.scrollBy({ left: CATEGORY_CARD_WIDTH * 2, behavior: "smooth" })}
               className="absolute right-0 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted sm:hidden"
               aria-label="Scroll categories right"
             >
