@@ -381,3 +381,55 @@ export async function getDeals({ category }: DealsParams): Promise<{ deals: Deal
   }
   return { deals: filtered, topDeal: filtered[0] ?? null };
 }
+
+/* ------------------------------------------------------------------ */
+/* Category browse page (search engine scoped to one category)         */
+/* ------------------------------------------------------------------ */
+
+export type CategoryCrumb = { slug: string; name: string };
+
+export type CategoryPageData = {
+  category: CategoryCrumb;
+  ancestors: CategoryCrumb[];
+  subcategories: CategoryCrumb[];
+  results: SearchResults;
+};
+
+export async function getCategoryPageData(
+  params: SearchParams & { slug: string }
+): Promise<CategoryPageData> {
+  const sb = supabaseAdmin;
+  const { data: allCats } = await sb
+    .from("categories")
+    .select("id, slug, name, sort_order, parent_id");
+  const tree = (allCats ?? []).map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    sort_order: c.sort_order ?? 0,
+    parent_id: c.parent_id ?? null,
+  }));
+
+  const node = tree.find((c) => c.slug === params.slug);
+  if (!node) throw new Error("not_found");
+
+  const { childrenOf, ancestorIds } = await import("@/lib/categories");
+  const ancestors = ancestorIds(tree, node.id)
+    .map((id) => tree.find((c) => c.id === id))
+    .filter(Boolean)
+    .reverse()
+    .map((c) => ({ slug: c!.slug, name: c!.name }));
+  const subcategories = childrenOf(tree, node.slug).map((c) => ({ slug: c.slug, name: c.name }));
+
+  // When the visitor drills into a subcategory chip we honour it, otherwise the
+  // page category itself scopes the search (descendants included).
+  const effectiveCategory = params.category || node.slug;
+  const results = await searchProducts({ ...params, category: effectiveCategory });
+
+  return {
+    category: { slug: node.slug, name: node.name },
+    ancestors,
+    subcategories,
+    results,
+  };
+}
