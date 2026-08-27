@@ -89,6 +89,10 @@ export const Route = createFileRoute("/")({
 const MAX_HOME_CATEGORIES = 10;
 const CATEGORY_CARD_WIDTH = 160; // px
 
+// Homepage curation: hide these top-level categories, and pin these to the front.
+const HOME_HIDDEN_CATEGORIES = ["beauty"];
+const HOME_PINNED_CATEGORIES = ["mobile-devices"];
+
 const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"] as const;
 
 function HomePage() {
@@ -96,8 +100,19 @@ function HomePage() {
   const categoryScrollRef = useRef<HTMLDivElement>(null);
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
 
-  const shownCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
+  const visibleCategories = topCategories.filter(
+    (c: { slug: string }) => !HOME_HIDDEN_CATEGORIES.includes(c.slug),
+  );
+  const orderedCategories = [
+    ...HOME_PINNED_CATEGORIES.map((slug) => visibleCategories.find((c: { slug: string }) => c.slug === slug)).filter(
+      Boolean,
+    ),
+    ...visibleCategories.filter((c: { slug: string }) => !HOME_PINNED_CATEGORIES.includes(c.slug)),
+  ] as typeof topCategories;
+
+  const shownCategories = orderedCategories.slice(0, MAX_HOME_CATEGORIES);
   const hasMore = totalCategoryCount > shownCategories.length || topCategories.length === 0;
+
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
