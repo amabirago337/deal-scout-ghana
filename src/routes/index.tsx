@@ -232,7 +232,9 @@ function HomePage() {
                     {c.productCount} {c.productCount === 1 ? "product" : "products"}
                   </span>
                 </Link>
-              ))}
+                );
+              })}
+
               {hasMore && (
                 <Link
                   to="/categories"
