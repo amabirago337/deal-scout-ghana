@@ -212,7 +212,9 @@ function HomePage() {
               ref={categoryScrollRef}
               className="flex gap-3 overflow-x-auto scroll-smooth py-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
-              {shownCategories.map((c: { slug: string; name: string; productCount: number }, i: number) => (
+              {shownCategories.map((c: { slug: string; name: string; productCount: number }, i: number) => {
+                const CategoryIcon = getCategoryIcon(c.slug, c.name);
+                return (
                 <Link
                   key={c.slug}
                   to="/category/$slug"
@@ -222,8 +224,9 @@ function HomePage() {
                   <span
                     className={`grid h-16 w-16 place-items-center rounded-full text-foreground ${TILE_TINTS[i % TILE_TINTS.length]}`}
                   >
-                    <TagIcon className="h-6 w-6" strokeWidth={2.25} />
+                    <CategoryIcon className="h-6 w-6" strokeWidth={2.25} />
                   </span>
+
                   <span className="text-sm font-bold capitalize leading-snug tracking-tight">{c.name}</span>
                   <span className="tabular -mt-3 text-xs font-medium text-muted-foreground">
                     {c.productCount} {c.productCount === 1 ? "product" : "products"}
