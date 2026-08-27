@@ -4,7 +4,9 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
-import { Search, TrendingDown, Tag as TagIcon, ArrowRight, Bell, Layers, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, TrendingDown, ArrowRight, Bell, Layers, ChevronLeft, ChevronRight } from "lucide-react";
+import { getCategoryIcon } from "@/lib/category-icons";
+
 import { cached, CACHE_KEYS } from "@/lib/edge-cache.server";
 import { AlertModal } from "@/components/alert-modal";
 
@@ -89,6 +91,10 @@ export const Route = createFileRoute("/")({
 const MAX_HOME_CATEGORIES = 10;
 const CATEGORY_CARD_WIDTH = 160; // px
 
+// Homepage curation: hide these top-level categories, and pin these to the front.
+const HOME_HIDDEN_CATEGORIES = ["beauty"];
+const HOME_PINNED_CATEGORIES = ["mobile-devices"];
+
 const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"] as const;
 
 function HomePage() {
@@ -96,8 +102,19 @@ function HomePage() {
   const categoryScrollRef = useRef<HTMLDivElement>(null);
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
 
-  const shownCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
+  const visibleCategories = topCategories.filter(
+    (c: { slug: string }) => !HOME_HIDDEN_CATEGORIES.includes(c.slug),
+  );
+  const orderedCategories = [
+    ...HOME_PINNED_CATEGORIES.map((slug) => visibleCategories.find((c: { slug: string }) => c.slug === slug)).filter(
+      Boolean,
+    ),
+    ...visibleCategories.filter((c: { slug: string }) => !HOME_PINNED_CATEGORIES.includes(c.slug)),
+  ] as typeof topCategories;
+
+  const shownCategories = orderedCategories.slice(0, MAX_HOME_CATEGORIES);
   const hasMore = totalCategoryCount > shownCategories.length || topCategories.length === 0;
+
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
@@ -197,7 +214,9 @@ function HomePage() {
               ref={categoryScrollRef}
               className="flex gap-3 overflow-x-auto scroll-smooth py-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
-              {shownCategories.map((c: { slug: string; name: string; productCount: number }, i: number) => (
+              {shownCategories.map((c: { slug: string; name: string; productCount: number }, i: number) => {
+                const CategoryIcon = getCategoryIcon(c.slug, c.name);
+                return (
                 <Link
                   key={c.slug}
                   to="/category/$slug"
@@ -207,14 +226,17 @@ function HomePage() {
                   <span
                     className={`grid h-16 w-16 place-items-center rounded-full text-foreground ${TILE_TINTS[i % TILE_TINTS.length]}`}
                   >
-                    <TagIcon className="h-6 w-6" strokeWidth={2.25} />
+                    <CategoryIcon className="h-6 w-6" strokeWidth={2.25} />
                   </span>
+
                   <span className="text-sm font-bold capitalize leading-snug tracking-tight">{c.name}</span>
                   <span className="tabular -mt-3 text-xs font-medium text-muted-foreground">
                     {c.productCount} {c.productCount === 1 ? "product" : "products"}
                   </span>
                 </Link>
-              ))}
+                );
+              })}
+
               {hasMore && (
                 <Link
                   to="/categories"
