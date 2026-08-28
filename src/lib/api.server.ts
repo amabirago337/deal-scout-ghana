@@ -269,7 +269,8 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
       name: p.name,
       brand: p.brand,
       image_url: pickedVariant?.image_url ?? p.image_url,
-      best_price: best,
+      best_price: hasPrice ? best : null,
+
       avg_30d: d?.avg_30d ?? null,
       discount_pct: d?.discount_pct ?? null,
       vendor_count: count,
