@@ -181,7 +181,6 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   for (const p of products) {
     const allVariants = variantsByProduct.get(p.id) ?? [];
     const perVariantPrices = pricesByProductVariant.get(p.id);
-    if (!perVariantPrices || perVariantPrices.size === 0) continue;
 
     // Variants that survive the attribute filter. When the product has no variants,
     // treat its variant-less prices (__none__ key) as a single implicit variant.
@@ -207,32 +206,44 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
     let best = Infinity;
     let count = 0;
     const locs = new Set<string>();
-    if (allVariants.length === 0) {
-      // Product has no variants: use variantless prices.
-      const agg = perVariantPrices.get("__none__");
-      if (!agg) continue;
-      best = agg.best;
-      count = agg.count;
-      agg.locations.forEach((l) => locs.add(l));
-    } else {
-      const considered = matchingVariants.length > 0 ? matchingVariants : allVariants;
-      for (const v of considered) {
-        const agg = perVariantPrices.get(v.id);
-        if (!agg) continue;
-        if (agg.best < best) best = agg.best;
-        count += agg.count;
-        agg.locations.forEach((l) => locs.add(l));
+    if (perVariantPrices && perVariantPrices.size > 0) {
+      if (allVariants.length === 0) {
+        const agg = perVariantPrices.get("__none__");
+        if (agg) {
+          best = agg.best;
+          count = agg.count;
+          agg.locations.forEach((l) => locs.add(l));
+        }
+      } else {
+        const considered = matchingVariants.length > 0 ? matchingVariants : allVariants;
+        for (const v of considered) {
+          const agg = perVariantPrices.get(v.id);
+          if (!agg) continue;
+          if (agg.best < best) best = agg.best;
+          count += agg.count;
+          agg.locations.forEach((l) => locs.add(l));
+        }
       }
-      if (count === 0) continue;
     }
 
-    if (best < minP || best > maxP) continue;
-    if (wantLocation && !locs.has(wantLocation)) continue;
+    const hasPrice = count > 0 && best !== Infinity;
+
+    // Products without any vendor price are still listed (catalogue view), but they
+    // are excluded as soon as the visitor filters on price or vendor location.
+    if (!hasPrice) {
+      if (minP > 0 || maxP !== Infinity || wantLocation) continue;
+    } else {
+      if (best < minP || best > maxP) continue;
+      if (wantLocation && !locs.has(wantLocation)) continue;
+    }
 
     brandCounts.set(p.brand, (brandCounts.get(p.brand) ?? 0) + 1);
-    if (best < priceMin) priceMin = best;
-    if (best > priceMax) priceMax = best;
+    if (hasPrice) {
+      if (best < priceMin) priceMin = best;
+      if (best > priceMax) priceMax = best;
+    }
     for (const l of locs) locationCounts.set(l, (locationCounts.get(l) ?? 0) + 1);
+
 
     // Ambiguity: when matching variants span multiple values on an axis the user
     // didn't pin, the card should show a choice prompt.
