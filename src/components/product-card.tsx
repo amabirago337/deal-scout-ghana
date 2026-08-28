@@ -74,7 +74,7 @@ export function ProductCard({ p }: { p: ProductCardData }) {
                 ? p.ambiguous_axes && p.ambiguous_axes.length > 0
                   ? `from ${formatGHS(p.best_price)}`
                   : formatGHS(p.best_price)
-                : "—"}
+                : <span className="text-sm font-semibold text-muted-foreground">No price yet</span>}
             </div>
             {showDiscount && p.avg_30d ? (
               <div className="tabular text-xs text-muted-foreground line-through">
@@ -84,9 +84,13 @@ export function ProductCard({ p }: { p: ProductCardData }) {
           </div>
           {p.vendor_count !== undefined ? (
             <div className="mt-0.5 text-xs font-medium text-muted-foreground">
-              {p.vendor_count} {p.vendor_count === 1 ? "vendor" : "vendors"}
+              {p.best_price === null
+                ? "Awaiting vendor offers"
+                : `${p.vendor_count} ${p.vendor_count === 1 ? "vendor" : "vendors"}`}
             </div>
           ) : null}
+        </div>
+
         </div>
       </div>
     </Link>
