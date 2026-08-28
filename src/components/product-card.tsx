@@ -91,7 +91,6 @@ export function ProductCard({ p }: { p: ProductCardData }) {
           ) : null}
         </div>
 
-        </div>
       </div>
     </Link>
   );
