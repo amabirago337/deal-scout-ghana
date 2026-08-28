@@ -282,8 +282,9 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   }
 
   // Sorting
-  if (q.sort === "price_asc") cards.sort((a, b) => (a.best_price ?? 0) - (b.best_price ?? 0));
-  else if (q.sort === "price_desc") cards.sort((a, b) => (b.best_price ?? 0) - (a.best_price ?? 0));
+  if (q.sort === "price_asc") cards.sort((a, b) => (a.best_price ?? Infinity) - (b.best_price ?? Infinity));
+  else if (q.sort === "price_desc") cards.sort((a, b) => (b.best_price ?? -Infinity) - (a.best_price ?? -Infinity));
+
   else if (q.sort === "discount") cards.sort((a, b) => (b.discount_pct ?? 0) - (a.discount_pct ?? 0));
   else {
     cards.sort((a, b) => (scoreById.get(b._id) ?? 0) - (scoreById.get(a._id) ?? 0));
