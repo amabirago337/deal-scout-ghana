@@ -25,7 +25,7 @@ type DealRow = ProductCardData & {
 };
 
 const getDeals = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => dealsSchema.parse(input))
+  .validator((input: unknown) => dealsSchema.parse(input))
   .handler(async ({ data }): Promise<{ deals: DealRow[]; topDeal: DealRow | null }> => {
     const sb = supabasePublic;
     const { data: rows } = await sb

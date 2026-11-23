@@ -24,7 +24,7 @@ const filterSchema = z.object({
 type FilterInput = z.infer<typeof filterSchema>;
 
 const getCategoryPage = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     filterSchema.extend({ slug: z.string().min(1) }).parse(input)
   )
   .handler(async ({ data }): Promise<CategoryPageData> =>

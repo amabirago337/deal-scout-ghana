@@ -56,7 +56,7 @@ type ProductDetail = {
 };
 
 const getProductDetail = createServerFn({ method: "GET" })
-  .inputValidator((slug: unknown) => {
+  .validator((slug: unknown) => {
     if (typeof slug !== "string" || !slug) throw new Error("slug required");
     return slug;
   })

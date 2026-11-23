@@ -31,7 +31,7 @@ const searchSchema = z.object({
 type SearchInput = z.infer<typeof searchSchema>;
 
 const runSearch = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => searchSchema.parse(input))
+  .validator((input: unknown) => searchSchema.parse(input))
   .handler(async ({ data: q }): Promise<SearchResults> => {
     return searchProducts(q as SearchParams);
   });
