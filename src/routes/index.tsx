@@ -1,8 +1,8 @@
+import { catalogPageHeaders } from "@/lib/catalog-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
 import { useRef, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabasePublic as supabase } from "@/integrations/supabase/public.server";
 import { formatGHS, formatPercent } from "@/lib/format";
 import { Search, TrendingDown, ArrowRight, Bell, Layers, ChevronLeft, ChevronRight } from "lucide-react";
 import { getCategoryIcon } from "@/lib/category-icons";
@@ -21,15 +21,14 @@ const loadHomeData = async () => {
       .order("updated_at", { ascending: false })
       .limit(8),
     Promise.all([
-      supabase.from("products").select("*", { count: "exact", head: true }),
       supabase.from("vendors").select("*", { count: "exact", head: true }),
       supabase.from("deal_scores").select("discount_pct").gt("discount_pct", 0),
     ]),
-    supabase.from("products").select("category, categories"),
+    supabase.from("products").select("category, categories", { count: "exact" }),
     supabase.from("categories").select("id, slug, name, parent_id, sort_order").order("sort_order").order("name"),
   ]);
 
-  const [pCount, vCount, scores] = stats;
+  const [vCount, scores] = stats;
   const avgSavings = scores.data && scores.data.length > 0
     ? scores.data.reduce((s, r) => s + Number(r.discount_pct), 0) / scores.data.length
     : 0;
@@ -61,7 +60,7 @@ const loadHomeData = async () => {
   return {
     trending: trending.data ?? [],
     stats: {
-      products: pCount.count ?? 0,
+      products: productRows.count ?? 0,
       vendors: vCount.count ?? 0,
       avgSavings,
     },
@@ -71,13 +70,13 @@ const loadHomeData = async () => {
 };
 
 const getHomeData = createServerFn({ method: "GET" }).handler(async () => {
-  const data = await cached(CACHE_KEYS.homeData, HOME_CACHE_TTL, loadHomeData);
-  // Hint browsers/CDN to also cache briefly
-  setResponseHeader("Cache-Control", `public, max-age=30, s-maxage=${HOME_CACHE_TTL}, stale-while-revalidate=120`);
-  return data;
+  return cached(CACHE_KEYS.homeData, HOME_CACHE_TTL, loadHomeData);
 });
 
 export const Route = createFileRoute("/")({
+  headers: catalogPageHeaders,
+  staleTime: 30_000,
+  preloadStaleTime: 30_000,
   loader: () => getHomeData(),
   component: HomePage,
   head: () => ({

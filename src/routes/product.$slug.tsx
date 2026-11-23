@@ -1,3 +1,4 @@
+import { catalogPageHeaders } from "@/lib/catalog-cache";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -171,6 +172,9 @@ const productSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/product/$slug")({
+  headers: catalogPageHeaders,
+  staleTime: 30_000,
+  preloadStaleTime: 30_000,
   component: ProductPage,
   validateSearch: productSearchSchema,
   loader: async ({ params }) => {

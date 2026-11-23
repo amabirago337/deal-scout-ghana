@@ -1,3 +1,4 @@
+import { catalogPageHeaders } from "@/lib/catalog-cache";
 import { createFileRoute, Link, useNavigate, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -32,6 +33,9 @@ const getCategoryPage = createServerFn({ method: "GET" })
   );
 
 export const Route = createFileRoute("/category/$slug")({
+  headers: catalogPageHeaders,
+  staleTime: 30_000,
+  preloadStaleTime: 30_000,
   validateSearch: filterSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {

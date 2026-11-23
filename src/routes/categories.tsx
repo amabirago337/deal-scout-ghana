@@ -1,3 +1,4 @@
+import { catalogPageHeaders } from "@/lib/catalog-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { supabasePublic } from "@/integrations/supabase/public.server";
@@ -45,6 +46,9 @@ const getAllCategories = createServerFn({ method: "GET" }).handler(async (): Pro
 });
 
 export const Route = createFileRoute("/categories")({
+  headers: catalogPageHeaders,
+  staleTime: 30_000,
+  preloadStaleTime: 30_000,
   loader: () => getAllCategories(),
   component: CategoriesPage,
   head: () => ({

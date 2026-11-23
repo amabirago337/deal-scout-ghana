@@ -1,3 +1,4 @@
+import { catalogPageHeaders } from "@/lib/catalog-cache";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -37,6 +38,9 @@ const runSearch = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/search")({
+  headers: catalogPageHeaders,
+  staleTime: 30_000,
+  preloadStaleTime: 30_000,
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => runSearch({ data: deps }),

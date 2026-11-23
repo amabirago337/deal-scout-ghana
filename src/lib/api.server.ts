@@ -1,3 +1,5 @@
+import { cached } from "@/lib/edge-cache.server";
+import { descendantSlugs } from "@/lib/categories";
 // Server-only data helpers shared between server functions and /api/* REST routes.
 // Do NOT import from client code — this file is named *.server.ts so the bundler
 // blocks it from the client bundle.
@@ -42,7 +44,27 @@ export type SearchResults = {
  * Run a product search using the trigram-backed search_products RPC.
  * Falls back gracefully if the RPC is unavailable.
  */
-export async function searchProducts(q: SearchParams): Promise<SearchResults> {
+function getCatalogCategoryTree() {
+  return cached("catalog:category-tree", 120, async () => {
+    const sb = supabasePublic;
+    const { data: allCats, error } = await sb
+      .from("categories")
+      .select("id, slug, name, sort_order, parent_id");
+    if (error) throw error;
+    return (allCats ?? []).map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      sort_order: c.sort_order ?? 0,
+      parent_id: c.parent_id ?? null,
+    }));
+  });
+}
+
+export async function searchProducts(
+  q: SearchParams,
+  categoryTree?: Awaited<ReturnType<typeof getCatalogCategoryTree>>,
+): Promise<SearchResults> {
   const sb = supabasePublic;
 
   // 0. Parse free-text for attribute hints, merge with explicit attrs.
@@ -58,11 +80,7 @@ export async function searchProducts(q: SearchParams): Promise<SearchResults> {
   // Resolve descendant slugs for the selected category (parent + all children).
   let categorySlugs: string[] | null = null;
   if (q.category) {
-    const { data: allCats } = await sb.from("categories").select("id, slug, parent_id");
-    const { descendantSlugs } = await import("@/lib/categories");
-    const list = (allCats ?? []).map((c) => ({
-      id: c.id, slug: c.slug, name: "", sort_order: 0, parent_id: c.parent_id ?? null,
-    }));
+    const list = categoryTree ?? await getCatalogCategoryTree();
     categorySlugs = descendantSlugs(list, q.category);
   }
 
@@ -398,17 +416,7 @@ export type CategoryPageData = {
 export async function getCategoryPageData(
   params: SearchParams & { slug: string }
 ): Promise<CategoryPageData> {
-  const sb = supabasePublic;
-  const { data: allCats } = await sb
-    .from("categories")
-    .select("id, slug, name, sort_order, parent_id");
-  const tree = (allCats ?? []).map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    name: c.name,
-    sort_order: c.sort_order ?? 0,
-    parent_id: c.parent_id ?? null,
-  }));
+  const tree = await getCatalogCategoryTree();
 
   const node = tree.find((c) => c.slug === params.slug);
   if (!node) throw new Error("not_found");
@@ -424,7 +432,7 @@ export async function getCategoryPageData(
   // When the visitor drills into a subcategory chip we honour it, otherwise the
   // page category itself scopes the search (descendants included).
   const effectiveCategory = params.category || node.slug;
-  const results = await searchProducts({ ...params, category: effectiveCategory });
+  const results = await searchProducts({ ...params, category: effectiveCategory }, tree);
 
   return {
     category: { slug: node.slug, name: node.name },
