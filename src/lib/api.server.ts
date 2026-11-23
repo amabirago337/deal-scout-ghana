@@ -107,11 +107,10 @@ export async function searchProducts(
   const scoreById = new Map<string, number>();
   rankRows.forEach((r) => scoreById.set(r.id, Number(r.score)));
 
-  // 2. Fetch products, variants, prices, and deals in parallel.
-  const [productsRes, variantsRes, pricesRes, dealsRes] = await Promise.all([
+  // Fetch offer-backed variants with prices so unpriced variants cannot crowd out priced ones.
+  const [productsRes, pricesRes, dealsRes] = await Promise.all([
     sb.from("products").select("id, slug, name, brand, image_url, category, categories, attribute_axes").in("id", ids),
-    sb.from("variants").select("id, product_id, sku, attributes, image_url, is_default").in("product_id", ids),
-    sb.from("prices").select("product_id, variant_id, price_ghs, in_stock, vendors!inner(location)").in("product_id", ids),
+    sb.from("prices").select("product_id, variant_id, price_ghs, in_stock, vendors!inner(location), variants(id, product_id, sku, attributes, image_url, is_default)").in("product_id", ids),
     sb.from("deal_scores").select("product_id, avg_30d, discount_pct").in("product_id", ids),
   ]);
 
@@ -136,24 +135,23 @@ export async function searchProducts(
     });
   }
 
-  const variantsByProduct = new Map<string, Variant[]>();
-  for (const v of (variantsRes.data ?? []) as Variant[]) {
-    const arr = variantsByProduct.get(v.product_id) ?? [];
-    arr.push({
-      ...v,
-      attributes: (v.attributes ?? {}) as Record<string, string>,
-    });
-    variantsByProduct.set(v.product_id, arr);
-  }
-
   type PR = {
     product_id: string;
     variant_id: string | null;
     price_ghs: number | string;
     in_stock: boolean;
     vendors: { location: string } | null;
+    variants: Variant | null;
   };
   const priceRows = (pricesRes.data ?? []) as PR[];
+  const variantsByProduct = new Map<string, Map<string, Variant>>();
+  for (const row of priceRows) {
+    const variant = row.variants;
+    if (!variant || variant.product_id !== row.product_id) continue;
+    const byId = variantsByProduct.get(row.product_id) ?? new Map<string, Variant>();
+    byId.set(variant.id, { ...variant, attributes: variant.attributes ?? {} });
+    variantsByProduct.set(row.product_id, byId);
+  }
 
   // Group prices by product → variant_id (or "__none__" for variant-less prices).
   type PriceAgg = { best: number; count: number; locations: Set<string> };
@@ -197,16 +195,15 @@ export async function searchProducts(
   let priceMax = -Infinity;
 
   for (const p of products) {
-    const allVariants = variantsByProduct.get(p.id) ?? [];
+    const allVariants = Array.from(variantsByProduct.get(p.id)?.values() ?? []);
     const perVariantPrices = pricesByProductVariant.get(p.id);
     if (!perVariantPrices || perVariantPrices.size === 0) continue;
 
     // Variants that survive the attribute filter. When the product has no variants,
     // treat its variant-less prices (__none__ key) as a single implicit variant.
-    let matchingVariants: Variant[] = allVariants.filter((v) => variantMatches(v, attrFilters));
+    const matchingVariants = allVariants.filter((v) => variantMatches(v, attrFilters));
 
-    // Facet accumulation uses all variants (irrespective of current filter), so the
-    // sidebar shows all options the user could pick.
+    // Show facets for offered variants, including alternatives outside the current filter.
     for (const v of allVariants) {
       for (const [slug, value] of Object.entries(v.attributes ?? {})) {
         if (!value) continue;
@@ -226,7 +223,7 @@ export async function searchProducts(
     let count = 0;
     const locs = new Set<string>();
     if (allVariants.length === 0) {
-      // Product has no variants: use variantless prices.
+      // Use legacy offers that have no variant attached.
       const agg = perVariantPrices.get("__none__");
       if (!agg) continue;
       best = agg.best;

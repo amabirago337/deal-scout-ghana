@@ -262,11 +262,16 @@ function ProductPage() {
   const navigate = Route.useNavigate();
   const attrs = (searchParams.attrs ?? {}) as Record<string, string>;
 
-  // Resolve the currently-selected variant from URL state. Falls back to default.
+  // Prefer a matching variant with offers, then honor an explicitly selected unpriced variant.
   const selectedVariant: Variant | null = useMemo(() => {
     if (product.variants.length === 0) return null;
-    return pickVariant(product.variants, attrs) ?? product.variants.find((v: Variant) => v.is_default) ?? product.variants[0];
-  }, [product.variants, attrs]);
+    const offeredIds = new Set(product.offers.map((offer) => offer.variant_id));
+    const offeredVariants = product.variants.filter((variant) => offeredIds.has(variant.id));
+    return pickVariant(offeredVariants, attrs)
+      ?? pickVariant(product.variants, attrs)
+      ?? pickVariant(offeredVariants, {})
+      ?? pickVariant(product.variants, {});
+  }, [product.variants, product.offers, attrs]);
 
   // Scope offers to the selected variant. Products without variants behave as before.
   const scopedOffers: VendorOffer[] = useMemo(() => {

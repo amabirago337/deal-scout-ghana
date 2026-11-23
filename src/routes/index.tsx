@@ -17,6 +17,7 @@ const loadHomeData = async () => {
     supabase
       .from("deal_scores")
       .select("product_id, current_best_price, avg_30d, discount_pct, label, products!inner(slug, name, brand, category, image_url)")
+      .gt("discount_pct", 0)
       .order("discount_pct", { ascending: false })
       .order("updated_at", { ascending: false })
       .limit(8),
@@ -57,8 +58,32 @@ const loadHomeData = async () => {
     .filter((c) => !c.parent_id)
     .map((p) => ({ slug: p.slug, name: p.name, productCount: sumDescendants(p.id, p.slug) }));
 
+  const priceDrops = trending.data ?? [];
+  const currentOffers = priceDrops.length === 0
+    ? await supabase
+        .from("prices")
+        .select("product_id, price_ghs, products!inner(slug, name, brand, category, image_url)")
+        .eq("in_stock", true)
+        .order("price_ghs")
+        .limit(80)
+    : null;
+  const featuredOffers = new Map<string, (typeof priceDrops)[number]>();
+  for (const offer of currentOffers?.data ?? []) {
+    if (featuredOffers.has(offer.product_id)) continue;
+    featuredOffers.set(offer.product_id, {
+      product_id: offer.product_id,
+      current_best_price: offer.price_ghs,
+      avg_30d: offer.price_ghs,
+      discount_pct: 0,
+      label: "fair",
+      products: offer.products,
+    });
+    if (featuredOffers.size === 8) break;
+  }
+
   return {
-    trending: trending.data ?? [],
+    trending: priceDrops.length > 0 ? priceDrops : [...featuredOffers.values()],
+    hasPriceDrops: priceDrops.length > 0,
     stats: {
       products: productRows.count ?? 0,
       vendors: vCount.count ?? 0,
@@ -197,7 +222,7 @@ function HomePage() {
 }
 
 function HomeCatalog({ data }: { data: Awaited<ReturnType<typeof loadHomeData>> }) {
-  const { trending, topCategories, totalCategoryCount } = data;
+  const { trending, hasPriceDrops, topCategories, totalCategoryCount } = data;
   const categoryScrollRef = useRef<HTMLDivElement>(null);
   const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
 
@@ -314,15 +339,15 @@ function HomeCatalog({ data }: { data: Awaited<ReturnType<typeof loadHomeData>> 
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-foreground">
               <TrendingDown className="h-3.5 w-3.5" strokeWidth={2.75} />
-              Price drops
+              {hasPriceDrops ? "Price drops" : "Current offers"}
             </div>
-            <h2 className="mt-3 text-2xl sm:text-4xl">Biggest price drops today</h2>
+            <h2 className="mt-3 text-2xl sm:text-4xl">{hasPriceDrops ? "Biggest price drops today" : "Compare current offers"}</h2>
           </div>
           <Link
-            to="/deals"
+            to={hasPriceDrops ? "/deals" : "/search"}
             className="btn-outline-ink hidden shrink-0 items-center gap-1.5 px-4 py-2 text-sm sm:inline-flex"
           >
-            See all deals <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+            {hasPriceDrops ? "See all deals" : "Browse products"} <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
           </Link>
         </div>
 
