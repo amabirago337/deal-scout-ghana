@@ -3,7 +3,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Search as SearchIcon, SlidersHorizontal, X, Sparkles } from "lucide-react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { searchProducts, type SearchResults, type SearchParams, type AttrFacet } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
@@ -16,16 +15,16 @@ const LOCATIONS = ["Accra", "Kumasi", "Tema", "Takoradi"] as const;
 
 // Attribute filters live in a JSON-encoded search param so the schema scales
 // to any axis (storage, condition, color, size…) without a separate field per axis.
-const attrsSchema = fallback(z.record(z.string(), z.string()), {}).default({});
+const attrsSchema = z.record(z.string(), z.string()).catch({}).default({});
 
 const searchSchema = z.object({
-  q: fallback(z.string(), "").default(""),
-  category: fallback(z.string(), "").default(""),
-  brand: fallback(z.string(), "").default(""),
-  location: fallback(z.string(), "").default(""),
-  min: fallback(z.number(), 0).default(0),
-  max: fallback(z.number(), 0).default(0),
-  sort: fallback(z.enum(["relevance", "price_asc", "price_desc", "discount"]), "relevance").default("relevance"),
+  q: z.string().catch("").default(""),
+  category: z.string().catch("").default(""),
+  brand: z.string().catch("").default(""),
+  location: z.string().catch("").default(""),
+  min: z.number().catch(0).default(0),
+  max: z.number().catch(0).default(0),
+  sort: z.enum(["relevance", "price_asc", "price_desc", "discount"]).catch("relevance").default("relevance"),
   attrs: attrsSchema,
 });
 
@@ -38,7 +37,7 @@ const runSearch = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/search")({
-  validateSearch: zodValidator(searchSchema),
+  validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => runSearch({ data: deps }),
   component: SearchPage,

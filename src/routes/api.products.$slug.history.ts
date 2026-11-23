@@ -1,7 +1,7 @@
 // REST: GET /api/products/:slug/history?days=30
 // Returns daily-low price points for a product, suitable for rendering a chart.
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 
 export const Route = createFileRoute("/api/products/$slug/history")({
   server: {
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/products/$slug/history")({
         const daysRaw = Number(url.searchParams.get("days") ?? "30");
         const days = Number.isFinite(daysRaw) ? Math.min(365, Math.max(1, Math.floor(daysRaw))) : 30;
 
-        const sb = supabaseAdmin;
+        const sb = supabasePublic;
         const { data: product } = await sb
           .from("products")
           .select("id, slug, name")

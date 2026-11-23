@@ -1,7 +1,7 @@
 // Server-only data helpers shared between server functions and /api/* REST routes.
 // Do NOT import from client code — this file is named *.server.ts so the bundler
 // blocks it from the client bundle.
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 import type { ProductCardData } from "@/components/product-card";
 import { parseQuery } from "@/lib/query-parser";
 import { variantMatches, pickVariant, type Variant } from "@/lib/variants";
@@ -43,7 +43,7 @@ export type SearchResults = {
  * Falls back gracefully if the RPC is unavailable.
  */
 export async function searchProducts(q: SearchParams): Promise<SearchResults> {
-  const sb = supabaseAdmin;
+  const sb = supabasePublic;
 
   // 0. Parse free-text for attribute hints, merge with explicit attrs.
   const rawTerm = (q.q ?? "").trim();
@@ -330,7 +330,7 @@ export type DealRow = ProductCardData & {
 };
 
 export async function getDeals({ category }: DealsParams): Promise<{ deals: DealRow[]; topDeal: DealRow | null }> {
-  const sb = supabaseAdmin;
+  const sb = supabasePublic;
   const { data: rows } = await sb
     .from("deal_scores")
     .select(
@@ -398,7 +398,7 @@ export type CategoryPageData = {
 export async function getCategoryPageData(
   params: SearchParams & { slug: string }
 ): Promise<CategoryPageData> {
-  const sb = supabaseAdmin;
+  const sb = supabasePublic;
   const { data: allCats } = await sb
     .from("categories")
     .select("id, slug, name, sort_order, parent_id");

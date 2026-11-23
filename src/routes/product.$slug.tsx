@@ -4,8 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ExternalLink, Share2, Sparkles, TrendingDown, TrendingUp, Store, Clock, ShieldCheck, Bell, Trash2, BellOff } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 import { supabase } from "@/integrations/supabase/client";
 import { formatGHS, formatPercent } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -62,7 +61,7 @@ const getProductDetail = createServerFn({ method: "GET" })
     return slug;
   })
   .handler(async ({ data: slug }) => {
-    const sb = supabaseAdmin;
+    const sb = supabasePublic;
     const { data: product } = await sb
       .from("products")
       .select("*")
@@ -168,12 +167,12 @@ const getProductDetail = createServerFn({ method: "GET" })
   });
 
 const productSearchSchema = z.object({
-  attrs: fallback(z.record(z.string(), z.string()), {}).default({}),
+  attrs: z.record(z.string(), z.string()).catch({}).default({}),
 });
 
 export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
-  validateSearch: zodValidator(productSearchSchema),
+  validateSearch: productSearchSchema,
   loader: async ({ params }) => {
     const data = await getProductDetail({ data: params.slug });
     if (!data) throw notFound();

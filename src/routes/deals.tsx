@@ -2,9 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { Flame, Layers, Share2 } from "lucide-react";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { formatGHS, formatPercent } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -12,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 const dealsSchema = z.object({
-  category: fallback(z.string().min(1).max(80), "all").default("all"),
+  category: z.string().min(1).max(80).catch("all").default("all"),
 });
 
 type DealsInput = z.infer<typeof dealsSchema>;
@@ -28,7 +27,7 @@ type DealRow = ProductCardData & {
 const getDeals = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => dealsSchema.parse(input))
   .handler(async ({ data }): Promise<{ deals: DealRow[]; topDeal: DealRow | null }> => {
-    const sb = supabaseAdmin;
+    const sb = supabasePublic;
     const { data: rows } = await sb
       .from("deal_scores")
       .select(
@@ -80,7 +79,7 @@ const getDeals = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/deals")({
-  validateSearch: zodValidator(dealsSchema),
+  validateSearch: dealsSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => getDeals({ data: deps }),
   component: DealsPage,

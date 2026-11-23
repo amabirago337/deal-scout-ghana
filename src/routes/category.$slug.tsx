@@ -3,7 +3,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ChevronDown, SlidersHorizontal, X, Search as SearchIcon } from "lucide-react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { getCategoryPageData, type CategoryPageData, type AttrFacet, type SearchParams } from "@/lib/api.server";
 import { ProductCard, type ProductCardData } from "@/components/product-card";
 import { Input } from "@/components/ui/input";
@@ -12,14 +11,14 @@ import { formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const filterSchema = z.object({
-  q: fallback(z.string(), "").default(""),
-  category: fallback(z.string(), "").default(""),
-  brand: fallback(z.string(), "").default(""),
-  location: fallback(z.string(), "").default(""),
-  min: fallback(z.number(), 0).default(0),
-  max: fallback(z.number(), 0).default(0),
-  sort: fallback(z.enum(["relevance", "price_asc", "price_desc", "discount"]), "price_asc").default("price_asc"),
-  attrs: fallback(z.record(z.string(), z.string()), {}).default({}),
+  q: z.string().catch("").default(""),
+  category: z.string().catch("").default(""),
+  brand: z.string().catch("").default(""),
+  location: z.string().catch("").default(""),
+  min: z.number().catch(0).default(0),
+  max: z.number().catch(0).default(0),
+  sort: z.enum(["relevance", "price_asc", "price_desc", "discount"]).catch("price_asc").default("price_asc"),
+  attrs: z.record(z.string(), z.string()).catch({}).default({}),
 });
 
 type FilterInput = z.infer<typeof filterSchema>;
@@ -33,7 +32,7 @@ const getCategoryPage = createServerFn({ method: "GET" })
   );
 
 export const Route = createFileRoute("/category/$slug")({
-  validateSearch: zodValidator(filterSchema),
+  validateSearch: filterSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
     try {

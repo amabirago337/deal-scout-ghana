@@ -1,6 +1,6 @@
 // REST: GET /api/products/:slug — public product detail with vendor offers.
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 
 export const Route = createFileRoute("/api/products/$slug")({
   server: {
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/products/$slug")({
             headers: { "Content-Type": "application/json" },
           });
         }
-        const sb = supabaseAdmin;
+        const sb = supabasePublic;
         const { data: product } = await sb.from("products").select("*").eq("slug", slug).maybeSingle();
         if (!product) {
           return new Response(JSON.stringify({ error: "not_found" }), {

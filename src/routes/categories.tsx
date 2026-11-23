@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 import { Layers, ChevronRight } from "lucide-react";
 
 type Cat = { id: string; slug: string; name: string; parent_id: string | null; sort_order: number };
 type Node = { cat: Cat; children: Node[]; productCount: number };
 
 const getAllCategories = createServerFn({ method: "GET" }).handler(async (): Promise<{ roots: Node[]; orphans: Cat[] }> => {
-  const sb = supabaseAdmin;
+  const sb = supabasePublic;
   const [{ data: cats }, { data: products }] = await Promise.all([
     sb.from("categories").select("id, slug, name, parent_id, sort_order").order("sort_order").order("name"),
     sb.from("products").select("category, categories"),

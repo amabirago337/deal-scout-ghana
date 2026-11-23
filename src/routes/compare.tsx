@@ -5,14 +5,13 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useMemo } from "react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { ArrowLeft, Sparkles, Store } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { supabasePublic } from "@/integrations/supabase/public.server";
 import { formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Axis, Variant } from "@/lib/variants";
@@ -48,7 +47,7 @@ const getCompareData = createServerFn({ method: "GET" })
     return slug;
   })
   .handler(async ({ data: slug }) => {
-    const sb = supabaseAdmin;
+    const sb = supabasePublic;
     const { data: product } = await sb
       .from("products")
       .select("id, slug, name, brand, image_url, attribute_axes")
@@ -96,12 +95,12 @@ const getCompareData = createServerFn({ method: "GET" })
   });
 
 const compareSearchSchema = z.object({
-  product: fallback(z.string(), "").default(""),
-  v: fallback(z.string(), "").default(""),
+  product: z.string().catch("").default(""),
+  v: z.string().catch("").default(""),
 });
 
 export const Route = createFileRoute("/compare")({
-  validateSearch: zodValidator(compareSearchSchema),
+  validateSearch: compareSearchSchema,
   loaderDeps: ({ search }) => ({ product: search.product }),
   loader: async ({ deps }) => {
     if (!deps.product) return null;
