@@ -1,7 +1,7 @@
 import { catalogPageHeaders } from "@/lib/catalog-cache";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Await, createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { supabasePublic as supabase } from "@/integrations/supabase/public.server";
 import { formatGHS, formatPercent } from "@/lib/format";
 import { Search, TrendingDown, ArrowRight, Bell, Layers, ChevronLeft, ChevronRight } from "lucide-react";
@@ -77,7 +77,7 @@ export const Route = createFileRoute("/")({
   headers: catalogPageHeaders,
   staleTime: 30_000,
   preloadStaleTime: 30_000,
-  loader: () => getHomeData(),
+  loader: () => ({ home: getHomeData() }),
   component: HomePage,
   head: () => ({
     meta: [
@@ -97,23 +97,7 @@ const HOME_PINNED_CATEGORIES = ["mobile-devices"];
 const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"] as const;
 
 function HomePage() {
-  const { trending, stats, topCategories, totalCategoryCount } = Route.useLoaderData();
-  const categoryScrollRef = useRef<HTMLDivElement>(null);
-  const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
-
-  const visibleCategories = topCategories.filter(
-    (c: { slug: string }) => !HOME_HIDDEN_CATEGORIES.includes(c.slug),
-  );
-  const orderedCategories = [
-    ...HOME_PINNED_CATEGORIES.map((slug) => visibleCategories.find((c: { slug: string }) => c.slug === slug)).filter(
-      Boolean,
-    ),
-    ...visibleCategories.filter((c: { slug: string }) => !HOME_PINNED_CATEGORIES.includes(c.slug)),
-  ] as typeof topCategories;
-
-  const shownCategories = orderedCategories.slice(0, MAX_HOME_CATEGORIES);
-  const hasMore = totalCategoryCount > shownCategories.length || topCategories.length === 0;
-
+  const { home } = Route.useLoaderData();
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
@@ -124,7 +108,9 @@ function HomePage() {
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-primary-foreground/10 px-3 py-1.5 text-xs font-bold">
                 <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-mint" />
-                {stats.products} products · {stats.vendors} vendors tracked
+                <Suspense fallback={<span className="inline-block h-4 w-40" aria-hidden="true" />}>
+                  <Await promise={home}>{({ stats }) => `${stats.products} products · ${stats.vendors} vendors tracked`}</Await>
+                </Suspense>
               </span>
               <h1 className="mt-6 text-[2.5rem] leading-[0.95] sm:text-6xl">
                 Compare prices.
@@ -158,7 +144,9 @@ function HomePage() {
             <div className="flex flex-col justify-between rounded-2xl bg-mint p-7 text-foreground sm:p-8">
               <div className="text-xs font-bold uppercase tracking-[0.14em]">Average savings</div>
               <div className="tabular display mt-6 text-6xl leading-none">
-                {formatPercent(stats.avgSavings)}
+                <Suspense fallback={<span className="inline-block h-[1em]" aria-hidden="true" />}>
+                  <Await promise={home}>{({ stats }) => formatPercent(stats.avgSavings)}</Await>
+                </Suspense>
               </div>
               <p className="mt-3 text-sm font-medium leading-relaxed opacity-80">
                 What shoppers cut off the 30-day average price by buying at the right vendor.
@@ -180,6 +168,55 @@ function HomePage() {
         </div>
       </section>
 
+      <Suspense fallback={<div className="min-h-64" aria-hidden="true" />}>
+        <Await promise={home}>{(data) => <HomeCatalog data={data} />}</Await>
+      </Suspense>
+
+      {/* HOW IT WORKS */}
+      <section className="pt-16">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { n: "01", t: "Search any product", d: "Type a model, brand or category — variants like 256GB or Used are understood." },
+            { n: "02", t: "Compare every offer", d: "We list each vendor's price side by side, with 30-day price history." },
+            { n: "03", t: "Buy at the best price", d: "Set an alert and we'll message you the moment the price drops." },
+          ].map((s, i) => (
+            <div
+              key={s.n}
+              className={`rounded-2xl p-7 sm:p-8 ${i === 1 ? "bg-lilac text-foreground" : "bg-card border border-border"}`}
+            >
+              <div className="tabular display text-4xl opacity-30">{s.n}</div>
+              <h3 className="mt-4 text-xl">{s.t}</h3>
+              <p className="mt-2 text-sm font-medium leading-relaxed text-muted-foreground">{s.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+    </div>
+  );
+}
+
+function HomeCatalog({ data }: { data: Awaited<ReturnType<typeof loadHomeData>> }) {
+  const { trending, topCategories, totalCategoryCount } = data;
+  const categoryScrollRef = useRef<HTMLDivElement>(null);
+  const [alertFor, setAlertFor] = useState<{ id: string; name: string; price: number } | null>(null);
+
+  const visibleCategories = topCategories.filter(
+    (c: { slug: string }) => !HOME_HIDDEN_CATEGORIES.includes(c.slug),
+  );
+  const orderedCategories = [
+    ...HOME_PINNED_CATEGORIES.map((slug) => visibleCategories.find((c: { slug: string }) => c.slug === slug)).filter(
+      Boolean,
+    ),
+    ...visibleCategories.filter((c: { slug: string }) => !HOME_PINNED_CATEGORIES.includes(c.slug)),
+  ] as typeof topCategories;
+
+  const shownCategories = orderedCategories.slice(0, MAX_HOME_CATEGORIES);
+  const hasMore = totalCategoryCount > shownCategories.length || topCategories.length === 0;
+
+
+  return (
+    <>
       {/* CATEGORIES */}
       <section className="pt-16">
         <div className="mb-6 flex items-end justify-between gap-4">
@@ -350,26 +387,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* HOW IT WORKS */}
-      <section className="pt-16">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[
-            { n: "01", t: "Search any product", d: "Type a model, brand or category — variants like 256GB or Used are understood." },
-            { n: "02", t: "Compare every offer", d: "We list each vendor's price side by side, with 30-day price history." },
-            { n: "03", t: "Buy at the best price", d: "Set an alert and we'll message you the moment the price drops." },
-          ].map((s, i) => (
-            <div
-              key={s.n}
-              className={`rounded-2xl p-7 sm:p-8 ${i === 1 ? "bg-lilac text-foreground" : "bg-card border border-border"}`}
-            >
-              <div className="tabular display text-4xl opacity-30">{s.n}</div>
-              <h3 className="mt-4 text-xl">{s.t}</h3>
-              <p className="mt-2 text-sm font-medium leading-relaxed text-muted-foreground">{s.d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {alertFor && (
         <AlertModal
           open={!!alertFor}
@@ -379,6 +396,6 @@ function HomePage() {
           currentPrice={alertFor.price}
         />
       )}
-    </div>
+    </>
   );
 }
