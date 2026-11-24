@@ -9,70 +9,45 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SearchRouteImport } from './routes/search'
-import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
-import { Route as DealsRouteImport } from './routes/deals'
-import { Route as CompareRouteImport } from './routes/compare'
-import { Route as CategoriesRouteImport } from './routes/categories'
-import { Route as AlertsRouteImport } from './routes/alerts'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AlertsRouteImport } from './routes/alerts'
+import { Route as CategoriesRouteImport } from './routes/categories'
+import { Route as CompareRouteImport } from './routes/compare'
+import { Route as DealsRouteImport } from './routes/deals'
+import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as ProductSlugRouteImport } from './routes/product.$slug'
-import { Route as CategorySlugRouteImport } from './routes/category.$slug'
-import { Route as ApiSearchRouteImport } from './routes/api.search'
-import { Route as ApiDealsRouteImport } from './routes/api.deals'
-import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
-import { Route as ApiAdminRouteImport } from './routes/api.admin'
-import { Route as AdminVendorsRouteImport } from './routes/admin.vendors'
-import { Route as AdminUsersRouteImport } from './routes/admin.users'
-import { Route as AdminSystemRouteImport } from './routes/admin.system'
-import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
-import { Route as AdminScrapeTargetsRouteImport } from './routes/admin.scrape-targets'
-import { Route as AdminScrapeActivityRouteImport } from './routes/admin.scrape-activity'
-import { Route as AdminProductsRouteImport } from './routes/admin.products'
-import { Route as AdminPricesRouteImport } from './routes/admin.prices'
-import { Route as AdminHistoryRouteImport } from './routes/admin.history'
-import { Route as AdminClicksRouteImport } from './routes/admin.clicks'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
-import { Route as ApiPublicScrapeCronRouteImport } from './routes/api.public.scrape-cron'
-import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
-import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
-import { Route as ApiAdminResourcesRouteImport } from './routes/api.admin.resources'
+import { Route as AdminClicksRouteImport } from './routes/admin.clicks'
+import { Route as AdminHistoryRouteImport } from './routes/admin.history'
+import { Route as AdminPricesRouteImport } from './routes/admin.prices'
+import { Route as AdminProductsRouteImport } from './routes/admin.products'
+import { Route as AdminScrapeActivityRouteImport } from './routes/admin.scrape-activity'
+import { Route as AdminScrapeTargetsRouteImport } from './routes/admin.scrape-targets'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminSystemRouteImport } from './routes/admin.system'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminVendorsRouteImport } from './routes/admin.vendors'
+import { Route as ApiAdminRouteImport } from './routes/api.admin'
+import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
+import { Route as ApiDealsRouteImport } from './routes/api.deals'
+import { Route as ApiSearchRouteImport } from './routes/api.search'
+import { Route as CategorySlugRouteImport } from './routes/category.$slug'
+import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
-import { Route as ApiProductsSlugHistoryRouteImport } from './routes/api.products.$slug.history'
-import { Route as ApiAdminScrapeScheduleRouteImport } from './routes/api.admin.scrape.schedule'
-import { Route as ApiAdminScrapeRunRouteImport } from './routes/api.admin.scrape.run'
+import { Route as ApiAdminResourcesRouteImport } from './routes/api.admin.resources'
+import { Route as ApiProductsSlugRouteImport } from './routes/api.products.$slug'
+import { Route as ApiPublicRecomputeDealsRouteImport } from './routes/api.public.recompute-deals'
+import { Route as ApiPublicScrapeCronRouteImport } from './routes/api.public.scrape-cron'
 import { Route as ApiAdminScrapeReviewRouteImport } from './routes/api.admin.scrape.review'
+import { Route as ApiAdminScrapeRunRouteImport } from './routes/api.admin.scrape.run'
+import { Route as ApiAdminScrapeScheduleRouteImport } from './routes/api.admin.scrape.schedule'
+import { Route as ApiProductsSlugHistoryRouteImport } from './routes/api.products.$slug.history'
 
-const SearchRoute = SearchRouteImport.update({
-  id: '/search',
-  path: '/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SavedSearchesRoute = SavedSearchesRouteImport.update({
-  id: '/saved-searches',
-  path: '/saved-searches',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DealsRoute = DealsRouteImport.update({
-  id: '/deals',
-  path: '/deals',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompareRoute = CompareRouteImport.update({
-  id: '/compare',
-  path: '/compare',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CategoriesRoute = CategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AlertsRoute = AlertsRouteImport.update({
-  id: '/alerts',
-  path: '/alerts',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -80,9 +55,34 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AlertsRoute = AlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CategoriesRoute = CategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DealsRoute = DealsRouteImport.update({
+  id: '/deals',
+  path: '/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavedSearchesRoute = SavedSearchesRouteImport.update({
+  id: '/saved-searches',
+  path: '/saved-searches',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -90,79 +90,9 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
-const ProductSlugRoute = ProductSlugRouteImport.update({
-  id: '/product/$slug',
-  path: '/product/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CategorySlugRoute = CategorySlugRouteImport.update({
-  id: '/category/$slug',
-  path: '/category/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSearchRoute = ApiSearchRouteImport.update({
-  id: '/api/search',
-  path: '/api/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiDealsRoute = ApiDealsRouteImport.update({
-  id: '/api/deals',
-  path: '/api/deals',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAlertsRoute = ApiAlertsRouteImport.update({
-  id: '/api/alerts',
-  path: '/api/alerts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminRoute = ApiAdminRouteImport.update({
-  id: '/api/admin',
-  path: '/api/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminVendorsRoute = AdminVendorsRouteImport.update({
-  id: '/vendors',
-  path: '/vendors',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSystemRoute = AdminSystemRouteImport.update({
-  id: '/system',
-  path: '/system',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminScrapeTargetsRoute = AdminScrapeTargetsRouteImport.update({
-  id: '/scrape-targets',
-  path: '/scrape-targets',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminScrapeActivityRoute = AdminScrapeActivityRouteImport.update({
-  id: '/scrape-activity',
-  path: '/scrape-activity',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminProductsRoute = AdminProductsRouteImport.update({
-  id: '/products',
-  path: '/products',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPricesRoute = AdminPricesRouteImport.update({
-  id: '/prices',
-  path: '/prices',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminHistoryRoute = AdminHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
+const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminClicksRoute = AdminClicksRouteImport.update({
@@ -170,14 +100,94 @@ const AdminClicksRoute = AdminClicksRouteImport.update({
   path: '/clicks',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
+const AdminHistoryRoute = AdminHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => AdminRoute,
 } as any)
-const ApiPublicScrapeCronRoute = ApiPublicScrapeCronRouteImport.update({
-  id: '/api/public/scrape-cron',
-  path: '/api/public/scrape-cron',
+const AdminPricesRoute = AdminPricesRouteImport.update({
+  id: '/prices',
+  path: '/prices',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsRoute = AdminProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminScrapeActivityRoute = AdminScrapeActivityRouteImport.update({
+  id: '/scrape-activity',
+  path: '/scrape-activity',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminScrapeTargetsRoute = AdminScrapeTargetsRouteImport.update({
+  id: '/scrape-targets',
+  path: '/scrape-targets',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSystemRoute = AdminSystemRouteImport.update({
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVendorsRoute = AdminVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiAdminRoute = ApiAdminRouteImport.update({
+  id: '/api/admin',
+  path: '/api/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAlertsRoute = ApiAlertsRouteImport.update({
+  id: '/api/alerts',
+  path: '/api/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDealsRoute = ApiDealsRouteImport.update({
+  id: '/api/deals',
+  path: '/api/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CategorySlugRoute = CategorySlugRouteImport.update({
+  id: '/category/$slug',
+  path: '/category/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductSlugRoute = ProductSlugRouteImport.update({
+  id: '/product/$slug',
+  path: '/product/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminDashboardRoute = ApiAdminDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => ApiAdminRoute,
+} as any)
+const ApiAdminResourcesRoute = ApiAdminResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
+  getParentRoute: () => ApiAdminRoute,
+} as any)
+const ApiProductsSlugRoute = ApiProductsSlugRouteImport.update({
+  id: '/api/products/$slug',
+  path: '/api/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicRecomputeDealsRoute = ApiPublicRecomputeDealsRouteImport.update({
@@ -185,29 +195,14 @@ const ApiPublicRecomputeDealsRoute = ApiPublicRecomputeDealsRouteImport.update({
   path: '/api/public/recompute-deals',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiProductsSlugRoute = ApiProductsSlugRouteImport.update({
-  id: '/api/products/$slug',
-  path: '/api/products/$slug',
+const ApiPublicScrapeCronRoute = ApiPublicScrapeCronRouteImport.update({
+  id: '/api/public/scrape-cron',
+  path: '/api/public/scrape-cron',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAdminResourcesRoute = ApiAdminResourcesRouteImport.update({
-  id: '/resources',
-  path: '/resources',
-  getParentRoute: () => ApiAdminRoute,
-} as any)
-const ApiAdminDashboardRoute = ApiAdminDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => ApiAdminRoute,
-} as any)
-const ApiProductsSlugHistoryRoute = ApiProductsSlugHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
-  getParentRoute: () => ApiProductsSlugRoute,
-} as any)
-const ApiAdminScrapeScheduleRoute = ApiAdminScrapeScheduleRouteImport.update({
-  id: '/scrape/schedule',
-  path: '/scrape/schedule',
+const ApiAdminScrapeReviewRoute = ApiAdminScrapeReviewRouteImport.update({
+  id: '/scrape/review',
+  path: '/scrape/review',
   getParentRoute: () => ApiAdminRoute,
 } as any)
 const ApiAdminScrapeRunRoute = ApiAdminScrapeRunRouteImport.update({
@@ -215,10 +210,15 @@ const ApiAdminScrapeRunRoute = ApiAdminScrapeRunRouteImport.update({
   path: '/scrape/run',
   getParentRoute: () => ApiAdminRoute,
 } as any)
-const ApiAdminScrapeReviewRoute = ApiAdminScrapeReviewRouteImport.update({
-  id: '/scrape/review',
-  path: '/scrape/review',
+const ApiAdminScrapeScheduleRoute = ApiAdminScrapeScheduleRouteImport.update({
+  id: '/scrape/schedule',
+  path: '/scrape/schedule',
   getParentRoute: () => ApiAdminRoute,
+} as any)
+const ApiProductsSlugHistoryRoute = ApiProductsSlugHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => ApiProductsSlugRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -467,46 +467,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/search': {
-      id: '/search'
-      path: '/search'
-      fullPath: '/search'
-      preLoaderRoute: typeof SearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/saved-searches': {
-      id: '/saved-searches'
-      path: '/saved-searches'
-      fullPath: '/saved-searches'
-      preLoaderRoute: typeof SavedSearchesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/deals': {
-      id: '/deals'
-      path: '/deals'
-      fullPath: '/deals'
-      preLoaderRoute: typeof DealsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/compare': {
-      id: '/compare'
-      path: '/compare'
-      fullPath: '/compare'
-      preLoaderRoute: typeof CompareRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/categories': {
-      id: '/categories'
-      path: '/categories'
-      fullPath: '/categories'
-      preLoaderRoute: typeof CategoriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/alerts': {
-      id: '/alerts'
-      path: '/alerts'
-      fullPath: '/alerts'
-      preLoaderRoute: typeof AlertsRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -516,11 +481,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/alerts': {
+      id: '/alerts'
+      path: '/alerts'
+      fullPath: '/alerts'
+      preLoaderRoute: typeof AlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/categories': {
+      id: '/categories'
+      path: '/categories'
+      fullPath: '/categories'
+      preLoaderRoute: typeof CategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deals': {
+      id: '/deals'
+      path: '/deals'
+      fullPath: '/deals'
+      preLoaderRoute: typeof DealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/saved-searches': {
+      id: '/saved-searches'
+      path: '/saved-searches'
+      fullPath: '/saved-searches'
+      preLoaderRoute: typeof SavedSearchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -530,109 +530,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/product/$slug': {
-      id: '/product/$slug'
-      path: '/product/$slug'
-      fullPath: '/product/$slug'
-      preLoaderRoute: typeof ProductSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/category/$slug': {
-      id: '/category/$slug'
-      path: '/category/$slug'
-      fullPath: '/category/$slug'
-      preLoaderRoute: typeof CategorySlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/search': {
-      id: '/api/search'
-      path: '/api/search'
-      fullPath: '/api/search'
-      preLoaderRoute: typeof ApiSearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/deals': {
-      id: '/api/deals'
-      path: '/api/deals'
-      fullPath: '/api/deals'
-      preLoaderRoute: typeof ApiDealsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/alerts': {
-      id: '/api/alerts'
-      path: '/api/alerts'
-      fullPath: '/api/alerts'
-      preLoaderRoute: typeof ApiAlertsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin': {
-      id: '/api/admin'
-      path: '/api/admin'
-      fullPath: '/api/admin'
-      preLoaderRoute: typeof ApiAdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/vendors': {
-      id: '/admin/vendors'
-      path: '/vendors'
-      fullPath: '/admin/vendors'
-      preLoaderRoute: typeof AdminVendorsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/users': {
-      id: '/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/system': {
-      id: '/admin/system'
-      path: '/system'
-      fullPath: '/admin/system'
-      preLoaderRoute: typeof AdminSystemRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/settings': {
-      id: '/admin/settings'
-      path: '/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/scrape-targets': {
-      id: '/admin/scrape-targets'
-      path: '/scrape-targets'
-      fullPath: '/admin/scrape-targets'
-      preLoaderRoute: typeof AdminScrapeTargetsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/scrape-activity': {
-      id: '/admin/scrape-activity'
-      path: '/scrape-activity'
-      fullPath: '/admin/scrape-activity'
-      preLoaderRoute: typeof AdminScrapeActivityRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/products': {
-      id: '/admin/products'
-      path: '/products'
-      fullPath: '/admin/products'
-      preLoaderRoute: typeof AdminProductsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/prices': {
-      id: '/admin/prices'
-      path: '/prices'
-      fullPath: '/admin/prices'
-      preLoaderRoute: typeof AdminPricesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/history': {
-      id: '/admin/history'
-      path: '/history'
-      fullPath: '/admin/history'
-      preLoaderRoute: typeof AdminHistoryRouteImport
+    '/admin/categories': {
+      id: '/admin/categories'
+      path: '/categories'
+      fullPath: '/admin/categories'
+      preLoaderRoute: typeof AdminCategoriesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/clicks': {
@@ -642,18 +544,130 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminClicksRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/categories': {
-      id: '/admin/categories'
-      path: '/categories'
-      fullPath: '/admin/categories'
-      preLoaderRoute: typeof AdminCategoriesRouteImport
+    '/admin/history': {
+      id: '/admin/history'
+      path: '/history'
+      fullPath: '/admin/history'
+      preLoaderRoute: typeof AdminHistoryRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/api/public/scrape-cron': {
-      id: '/api/public/scrape-cron'
-      path: '/api/public/scrape-cron'
-      fullPath: '/api/public/scrape-cron'
-      preLoaderRoute: typeof ApiPublicScrapeCronRouteImport
+    '/admin/prices': {
+      id: '/admin/prices'
+      path: '/prices'
+      fullPath: '/admin/prices'
+      preLoaderRoute: typeof AdminPricesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products': {
+      id: '/admin/products'
+      path: '/products'
+      fullPath: '/admin/products'
+      preLoaderRoute: typeof AdminProductsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/scrape-activity': {
+      id: '/admin/scrape-activity'
+      path: '/scrape-activity'
+      fullPath: '/admin/scrape-activity'
+      preLoaderRoute: typeof AdminScrapeActivityRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/scrape-targets': {
+      id: '/admin/scrape-targets'
+      path: '/scrape-targets'
+      fullPath: '/admin/scrape-targets'
+      preLoaderRoute: typeof AdminScrapeTargetsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/system': {
+      id: '/admin/system'
+      path: '/system'
+      fullPath: '/admin/system'
+      preLoaderRoute: typeof AdminSystemRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/vendors': {
+      id: '/admin/vendors'
+      path: '/vendors'
+      fullPath: '/admin/vendors'
+      preLoaderRoute: typeof AdminVendorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/api/admin': {
+      id: '/api/admin'
+      path: '/api/admin'
+      fullPath: '/api/admin'
+      preLoaderRoute: typeof ApiAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/alerts': {
+      id: '/api/alerts'
+      path: '/api/alerts'
+      fullPath: '/api/alerts'
+      preLoaderRoute: typeof ApiAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/deals': {
+      id: '/api/deals'
+      path: '/api/deals'
+      fullPath: '/api/deals'
+      preLoaderRoute: typeof ApiDealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/category/$slug': {
+      id: '/category/$slug'
+      path: '/category/$slug'
+      fullPath: '/category/$slug'
+      preLoaderRoute: typeof CategorySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/product/$slug': {
+      id: '/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/product/$slug'
+      preLoaderRoute: typeof ProductSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/dashboard': {
+      id: '/api/admin/dashboard'
+      path: '/dashboard'
+      fullPath: '/api/admin/dashboard'
+      preLoaderRoute: typeof ApiAdminDashboardRouteImport
+      parentRoute: typeof ApiAdminRoute
+    }
+    '/api/admin/resources': {
+      id: '/api/admin/resources'
+      path: '/resources'
+      fullPath: '/api/admin/resources'
+      preLoaderRoute: typeof ApiAdminResourcesRouteImport
+      parentRoute: typeof ApiAdminRoute
+    }
+    '/api/products/$slug': {
+      id: '/api/products/$slug'
+      path: '/api/products/$slug'
+      fullPath: '/api/products/$slug'
+      preLoaderRoute: typeof ApiProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/recompute-deals': {
@@ -663,39 +677,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRecomputeDealsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/products/$slug': {
-      id: '/api/products/$slug'
-      path: '/api/products/$slug'
-      fullPath: '/api/products/$slug'
-      preLoaderRoute: typeof ApiProductsSlugRouteImport
+    '/api/public/scrape-cron': {
+      id: '/api/public/scrape-cron'
+      path: '/api/public/scrape-cron'
+      fullPath: '/api/public/scrape-cron'
+      preLoaderRoute: typeof ApiPublicScrapeCronRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/admin/resources': {
-      id: '/api/admin/resources'
-      path: '/resources'
-      fullPath: '/api/admin/resources'
-      preLoaderRoute: typeof ApiAdminResourcesRouteImport
-      parentRoute: typeof ApiAdminRoute
-    }
-    '/api/admin/dashboard': {
-      id: '/api/admin/dashboard'
-      path: '/dashboard'
-      fullPath: '/api/admin/dashboard'
-      preLoaderRoute: typeof ApiAdminDashboardRouteImport
-      parentRoute: typeof ApiAdminRoute
-    }
-    '/api/products/$slug/history': {
-      id: '/api/products/$slug/history'
-      path: '/history'
-      fullPath: '/api/products/$slug/history'
-      preLoaderRoute: typeof ApiProductsSlugHistoryRouteImport
-      parentRoute: typeof ApiProductsSlugRoute
-    }
-    '/api/admin/scrape/schedule': {
-      id: '/api/admin/scrape/schedule'
-      path: '/scrape/schedule'
-      fullPath: '/api/admin/scrape/schedule'
-      preLoaderRoute: typeof ApiAdminScrapeScheduleRouteImport
+    '/api/admin/scrape/review': {
+      id: '/api/admin/scrape/review'
+      path: '/scrape/review'
+      fullPath: '/api/admin/scrape/review'
+      preLoaderRoute: typeof ApiAdminScrapeReviewRouteImport
       parentRoute: typeof ApiAdminRoute
     }
     '/api/admin/scrape/run': {
@@ -705,12 +698,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminScrapeRunRouteImport
       parentRoute: typeof ApiAdminRoute
     }
-    '/api/admin/scrape/review': {
-      id: '/api/admin/scrape/review'
-      path: '/scrape/review'
-      fullPath: '/api/admin/scrape/review'
-      preLoaderRoute: typeof ApiAdminScrapeReviewRouteImport
+    '/api/admin/scrape/schedule': {
+      id: '/api/admin/scrape/schedule'
+      path: '/scrape/schedule'
+      fullPath: '/api/admin/scrape/schedule'
+      preLoaderRoute: typeof ApiAdminScrapeScheduleRouteImport
       parentRoute: typeof ApiAdminRoute
+    }
+    '/api/products/$slug/history': {
+      id: '/api/products/$slug/history'
+      path: '/history'
+      fullPath: '/api/products/$slug/history'
+      preLoaderRoute: typeof ApiProductsSlugHistoryRouteImport
+      parentRoute: typeof ApiProductsSlugRoute
     }
   }
 }
