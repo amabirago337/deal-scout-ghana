@@ -263,22 +263,22 @@ function ProductPage() {
   const attrs = (searchParams.attrs ?? {}) as Record<string, string>;
 
   // Prefer a matching variant with offers, then honor an explicitly selected unpriced variant.
-  const selectedVariant: Variant | null = useMemo(() => {
-    if (product.variants.length === 0) return null;
-    const offeredIds = new Set(product.offers.map((offer) => offer.variant_id));
-    const offeredVariants = product.variants.filter((variant) => offeredIds.has(variant.id));
-    return pickVariant(offeredVariants, attrs)
-      ?? pickVariant(product.variants, attrs)
-      ?? pickVariant(offeredVariants, {})
-      ?? pickVariant(product.variants, {});
-  }, [product.variants, product.offers, attrs]);
+  const { pricedVariants, availableVariants } = useMemo(() => {
+    const pricedIds = new Set(product.offers.map((offer) => offer.variant_id));
+    const availableIds = new Set(product.offers.filter((offer) => offer.in_stock).map((offer) => offer.variant_id));
+    return {
+      pricedVariants: product.variants.filter((variant) => pricedIds.has(variant.id)),
+      availableVariants: product.variants.filter((variant) => availableIds.has(variant.id)),
+    };
+  }, [product.variants, product.offers]);
+  const selectedVariant = pickVariant(availableVariants, attrs)
+    ?? pickVariant(availableVariants, {})
+    ?? pickVariant(pricedVariants, attrs)
+    ?? pickVariant(pricedVariants, {});
 
-  // Scope offers to the selected variant. Products without variants behave as before.
-  const scopedOffers: VendorOffer[] = useMemo(() => {
-    if (product.variants.length === 0) return product.offers;
-    if (!selectedVariant) return [];
-    return product.offers.filter((o: VendorOffer) => o.variant_id === selectedVariant.id);
-  }, [product.offers, product.variants.length, selectedVariant]);
+  const scopedOffers = selectedVariant
+    ? product.offers.filter((offer) => offer.variant_id === selectedVariant.id)
+    : product.offers.filter((offer) => offer.variant_id === null);
 
   const inStockOffers = scopedOffers.filter((o) => o.in_stock);
   const bestOffer = inStockOffers[0] ?? scopedOffers[0];
@@ -296,8 +296,12 @@ function ProductPage() {
   const heroImage = selectedVariant?.image_url ?? product.image_url;
 
   const setAttr = (slug: string, value: string) => {
+    const matching = availableVariants.filter((variant) => variantMatches(variant, { [slug]: value }));
+    const next = pickVariant(matching, { ...selectedVariant?.attributes, [slug]: value })
+      ?? pickVariant(matching, {});
+    if (!next) return;
     navigate({
-      search: (prev: { attrs?: Record<string, string> }) => ({ ...prev, attrs: { ...(prev.attrs ?? {}), [slug]: value } }),
+      search: (prev: { attrs?: Record<string, string> }) => ({ ...prev, attrs: next.attributes }),
       replace: true,
     });
   };
@@ -345,11 +349,10 @@ function ProductPage() {
             <p className="mt-3 text-sm text-muted-foreground">{product.description}</p>
           ) : null}
 
-          {product.variants.length > 0 ? (
+          {availableVariants.length > 0 ? (
             <VariantPicker
               axes={product.attribute_axes}
-              variants={product.variants}
-              attrs={attrs}
+              variants={availableVariants}
               selected={selectedVariant}
               onPick={setAttr}
             />
@@ -621,78 +624,72 @@ const AXIS_LABEL_FALLBACK: Record<string, string> = {
 function VariantPicker({
   axes,
   variants,
-  attrs,
   selected,
   onPick,
 }: {
   axes: Axis[];
   variants: Variant[];
-  attrs: Record<string, string>;
   selected: Variant | null;
   onPick: (slug: string, value: string) => void;
 }) {
-  // Derive axes from variants when product.attribute_axes is empty (back-compat).
-  const effectiveAxes: Axis[] = useMemo(() => {
-    if (axes && axes.length > 0) return axes;
-    const map = new Map<string, Set<string>>();
-    for (const v of variants) {
-      for (const [k, val] of Object.entries(v.attributes ?? {})) {
-        if (!map.has(k)) map.set(k, new Set());
-        map.get(k)!.add(val);
-      }
+  const valuesByAxis = new Map<string, Set<string>>();
+  for (const variant of variants) {
+    for (const [slug, value] of Object.entries(variant.attributes)) {
+      if (!value) continue;
+      const values = valuesByAxis.get(slug) ?? new Set<string>();
+      values.add(value);
+      valuesByAxis.set(slug, values);
     }
-    return Array.from(map.entries()).map(([slug, set]) => ({
-      slug,
-      name: AXIS_LABEL_FALLBACK[slug] ?? slug,
-      values: Array.from(set),
-    }));
-  }, [axes, variants]);
+  }
+  const configured = new Map(axes.map((axis) => [axis.slug, axis]));
+  const effectiveAxes = [...new Set([...configured.keys(), ...valuesByAxis.keys()])]
+    .flatMap((slug) => {
+      const values = valuesByAxis.get(slug);
+      const axis = configured.get(slug);
+      if (!values?.size || (!axis && axes.length > 0 && values.size === 1)) return [];
+      const ordered = (axis?.values ?? []).filter((value) => values.has(value));
+      return [{
+        slug,
+        name: axis?.name ?? AXIS_LABEL_FALLBACK[slug] ?? slug,
+        values: [...ordered, ...[...values].filter((value) => !ordered.includes(value))],
+      }];
+    });
 
   if (effectiveAxes.length === 0) return null;
 
   return (
     <div className="mt-5 space-y-3 rounded-xl border border-border bg-surface/60 p-4">
-      {effectiveAxes.map((axis) => {
-        const current = attrs[axis.slug] ?? selected?.attributes[axis.slug];
-        return (
-          <div key={axis.slug}>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {axis.name}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {axis.values.map((value) => {
-                const active = current === value;
-                // Disable values that have no variant matching the other current attrs.
-                const hypothetical = { ...attrs, [axis.slug]: value };
-                const available = variants.some((v) => variantMatches(v, hypothetical));
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    disabled={!available && !active}
-                    onClick={() => onPick(axis.slug, value)}
-                    className={cn(
-                      "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
-                      active
-                        ? "border-primary bg-primary/15 text-primary"
-                        : available
-                        ? "border-border bg-surface hover:border-primary/40 hover:text-foreground"
-                        : "cursor-not-allowed border-dashed border-border/60 text-muted-foreground/50"
-                    )}
-                  >
-                    {value}
-                  </button>
-                );
-              })}
-            </div>
+      {effectiveAxes.map((axis) => (
+        <div key={axis.slug}>
+          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {axis.name}
           </div>
-        );
-      })}
+          <div className="flex flex-wrap gap-1.5">
+            {axis.values.map((value) => {
+              const active = selected?.attributes[axis.slug] === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onPick(axis.slug, value)}
+                  className={cn(
+                    "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary bg-primary/15 text-primary"
+                      : "border-border bg-surface hover:border-primary/40 hover:text-foreground"
+                  )}
+                >
+                  {value}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
-
-
 
 function DealBadge({ label }: { label: "great_deal" | "fair" | "overpriced" }) {
   if (label === "great_deal") {
