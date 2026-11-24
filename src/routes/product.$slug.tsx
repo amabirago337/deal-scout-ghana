@@ -15,9 +15,10 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
-import { variantMatches, pickVariant, type Axis, type Variant } from "@/lib/variants";
+import { variantMatches, variantLabel, type Axis, type Variant } from "@/lib/variants";
 
 type VendorOffer = {
+  id: string;
   vendor_id: string;
   vendor_name: string;
   vendor_slug: string;
@@ -75,7 +76,7 @@ const getProductDetail = createServerFn({ method: "GET" })
     const [pricesRes, historyRes, dealRes, variantsRes] = await Promise.all([
       sb
         .from("prices")
-        .select("vendor_id, variant_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
+        .select("id, vendor_id, variant_id, price_ghs, product_url, in_stock, last_updated, vendors(id, name, slug, location, trust_score, affiliate_tag)")
         .eq("product_id", product.id)
         .order("price_ghs", { ascending: true }),
       sb
@@ -108,6 +109,7 @@ const getProductDetail = createServerFn({ method: "GET" })
     }
 
     type PriceRow = {
+      id: string;
       vendor_id: string;
       variant_id: string | null;
       price_ghs: number | string;
@@ -120,6 +122,7 @@ const getProductDetail = createServerFn({ method: "GET" })
     const offers: VendorOffer[] = ((pricesRes.data ?? []) as PriceRow[])
       .filter((p) => p.vendors)
       .map((p) => ({
+        id: p.id,
         vendor_id: p.vendor_id,
         vendor_name: p.vendors!.name,
         vendor_slug: p.vendors!.slug,
@@ -189,7 +192,7 @@ export const Route = createFileRoute("/product/$slug")({
     const title = best
       ? `${p.name} price in Ghana — from ${formatGHS(best)} | PriceWise GH`
       : `${p.name} — PriceWise GH`;
-    const description = `Compare ${p.name} prices across ${p.offers.length} Ghanaian vendors. ${p.deal ? `Best deal: ${formatPercent(p.deal.discount_pct)} below 30-day average.` : "Track price changes and find the best deal."}`;
+    const description = `Compare ${p.name} prices across ${new Set(p.offers.map((offer) => offer.vendor_id)).size} Ghanaian vendors. ${p.deal ? `Best deal: ${formatPercent(p.deal.discount_pct)} below 30-day average.` : "Track price changes and find the best deal."}`;
 
     // Build schema.org Product JSON-LD
     const offers = p.offers.map((o) => ({
@@ -262,27 +265,19 @@ function ProductPage() {
   const navigate = Route.useNavigate();
   const attrs = (searchParams.attrs ?? {}) as Record<string, string>;
 
-  // Prefer a matching variant with offers, then honor an explicitly selected unpriced variant.
-  const { pricedVariants, availableVariants } = useMemo(() => {
-    const pricedIds = new Set(product.offers.map((offer) => offer.variant_id));
-    const availableIds = new Set(product.offers.filter((offer) => offer.in_stock).map((offer) => offer.variant_id));
-    return {
-      pricedVariants: product.variants.filter((variant) => pricedIds.has(variant.id)),
-      availableVariants: product.variants.filter((variant) => availableIds.has(variant.id)),
-    };
-  }, [product.variants, product.offers]);
-  const selectedVariant = pickVariant(availableVariants, attrs)
-    ?? pickVariant(availableVariants, {})
-    ?? pickVariant(pricedVariants, attrs)
-    ?? pickVariant(pricedVariants, {});
-
-  const scopedOffers = selectedVariant
-    ? product.offers.filter((offer) => offer.variant_id === selectedVariant.id)
-    : product.offers.filter((offer) => offer.variant_id === null);
-
-  const inStockOffers = scopedOffers.filter((o) => o.in_stock);
-  const bestOffer = inStockOffers[0] ?? scopedOffers[0];
-  const priciestOffer = scopedOffers[scopedOffers.length - 1];
+  const variantsById = new Map(product.variants.map((variant) => [variant.id, variant]));
+  const availableIds = new Set(product.offers.filter((offer) => offer.in_stock).map((offer) => offer.variant_id));
+  const availableVariants = product.variants.filter((variant) => availableIds.has(variant.id));
+  const hasFilters = Object.values(attrs).some(Boolean);
+  const scopedOffers = product.offers.filter((offer) => {
+    if (!hasFilters) return true;
+    const variant = offer.variant_id ? variantsById.get(offer.variant_id) : undefined;
+    return variant ? variantMatches(variant, attrs) : false;
+  });
+  const vendorCount = new Set(scopedOffers.map((offer) => offer.vendor_id)).size;
+  const bestOffer = scopedOffers.find((offer) => offer.in_stock) ?? scopedOffers[0];
+  const selectedVariant = bestOffer?.variant_id ? variantsById.get(bestOffer.variant_id) : undefined;
+  const priciestOffer = scopedOffers.filter((offer) => offer.in_stock && offer.variant_id === bestOffer?.variant_id).at(-1);
   const spread =
     bestOffer && priciestOffer && priciestOffer.price_ghs > bestOffer.price_ghs
       ? priciestOffer.price_ghs - bestOffer.price_ghs
@@ -296,12 +291,14 @@ function ProductPage() {
   const heroImage = selectedVariant?.image_url ?? product.image_url;
 
   const setAttr = (slug: string, value: string) => {
-    const matching = availableVariants.filter((variant) => variantMatches(variant, { [slug]: value }));
-    const next = pickVariant(matching, { ...selectedVariant?.attributes, [slug]: value })
-      ?? pickVariant(matching, {});
-    if (!next) return;
+    let next = { ...attrs };
+    if (value) next[slug] = value;
+    else delete next[slug];
+    if (value && !availableVariants.some((variant) => variantMatches(variant, next))) {
+      next = { [slug]: value };
+    }
     navigate({
-      search: (prev: { attrs?: Record<string, string> }) => ({ ...prev, attrs: next.attributes }),
+      search: (prev: { attrs?: Record<string, string> }) => ({ ...prev, attrs: next }),
       replace: true,
     });
   };
@@ -353,7 +350,7 @@ function ProductPage() {
             <VariantPicker
               axes={product.attribute_axes}
               variants={availableVariants}
-              selected={selectedVariant}
+              filters={attrs}
               onPick={setAttr}
             />
           ) : null}
@@ -442,8 +439,7 @@ function ProductPage() {
           <div>
             <h2 className="text-xl font-semibold">Vendor comparison</h2>
             <p className="text-sm text-muted-foreground">
-              {scopedOffers.length} {scopedOffers.length === 1 ? "vendor" : "vendors"} · sorted by price
-              {selectedVariant ? ` · ${Object.values(selectedVariant.attributes).join(" · ")}` : ""}
+              {vendorCount} {vendorCount === 1 ? "vendor" : "vendors"} · {scopedOffers.length} {scopedOffers.length === 1 ? "offer" : "offers"} · sorted by price
             </p>
           </div>
         </div>
@@ -460,10 +456,11 @@ function ProductPage() {
             </TableHeader>
             <TableBody>
               {scopedOffers.map((offer: VendorOffer) => {
-                const isBest = bestOffer && offer.vendor_id === bestOffer.vendor_id;
+                const isBest = offer.in_stock && offer.id === bestOffer?.id;
+                const variant = offer.variant_id ? variantsById.get(offer.variant_id) : undefined;
                 return (
                   <TableRow
-                    key={offer.vendor_id}
+                    key={offer.id}
                     className={cn(
                       isBest && "bg-primary/5 hover:bg-primary/10",
                       !offer.in_stock && "opacity-60"
@@ -492,6 +489,9 @@ function ProductPage() {
                             ) : null}
                           </div>
                           <div className="text-xs text-muted-foreground">{offer.vendor_location}</div>
+                          {variant ? (
+                            <div className="text-xs text-muted-foreground">{variantLabel(variant.attributes, product.attribute_axes)}</div>
+                          ) : null}
                         </div>
                       </div>
                     </TableCell>
@@ -504,7 +504,7 @@ function ProductPage() {
                       >
                         {formatGHS(offer.price_ghs)}
                       </div>
-                      {!isBest && bestOffer && offer.price_ghs > bestOffer.price_ghs ? (
+                      {!isBest && bestOffer && offer.variant_id === bestOffer.variant_id && offer.price_ghs > bestOffer.price_ghs ? (
                         <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <TrendingUp className="h-3 w-3" />
                           +{formatGHS(offer.price_ghs - bestOffer.price_ghs)}
@@ -548,7 +548,7 @@ function ProductPage() {
               {scopedOffers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                    No vendor listings for this variant yet.
+                    No offers match these filters.
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -561,7 +561,7 @@ function ProductPage() {
         <div className="mb-4 flex items-end justify-between">
           <div>
             <h2 className="text-xl font-semibold">30-day price history</h2>
-            <p className="text-sm text-muted-foreground">Lowest price across all tracked vendors</p>
+            <p className="text-sm text-muted-foreground">{selectedVariant ? variantLabel(selectedVariant.attributes, product.attribute_axes) : "Lowest price across all tracked vendors"}</p>
           </div>
           {product.deal ? (
             <div className="text-right text-xs text-muted-foreground">
@@ -624,12 +624,12 @@ const AXIS_LABEL_FALLBACK: Record<string, string> = {
 function VariantPicker({
   axes,
   variants,
-  selected,
+  filters,
   onPick,
 }: {
   axes: Axis[];
   variants: Variant[];
-  selected: Variant | null;
+  filters: Record<string, string>;
   onPick: (slug: string, value: string) => void;
 }) {
   const valuesByAxis = new Map<string, Set<string>>();
@@ -665,8 +665,8 @@ function VariantPicker({
             {axis.name}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {axis.values.map((value) => {
-              const active = selected?.attributes[axis.slug] === value;
+            {["", ...axis.values].map((value) => {
+              const active = (filters[axis.slug] ?? "") === value;
               return (
                 <button
                   key={value}
@@ -680,7 +680,7 @@ function VariantPicker({
                       : "border-border bg-surface hover:border-primary/40 hover:text-foreground"
                   )}
                 >
-                  {value}
+                  {value || "Any"}
                 </button>
               );
             })}

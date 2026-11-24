@@ -110,7 +110,7 @@ export async function searchProducts(
   // Fetch offer-backed variants with prices so unpriced variants cannot crowd out priced ones.
   const [productsRes, pricesRes, dealsRes] = await Promise.all([
     sb.from("products").select("id, slug, name, brand, image_url, category, categories, attribute_axes").in("id", ids),
-    sb.from("prices").select("product_id, variant_id, price_ghs, in_stock, vendors!inner(location), variants(id, product_id, sku, attributes, image_url, is_default)").in("product_id", ids),
+    sb.from("prices").select("product_id, variant_id, vendor_id, price_ghs, in_stock, vendors!inner(location), variants(id, product_id, sku, attributes, image_url, is_default)").in("product_id", ids),
     sb.from("deal_scores").select("product_id, avg_30d, discount_pct").in("product_id", ids),
   ]);
 
@@ -140,6 +140,7 @@ export async function searchProducts(
     variant_id: string | null;
     price_ghs: number | string;
     in_stock: boolean;
+    vendor_id: string;
     vendors: { location: string } | null;
     variants: Variant | null;
   };
@@ -154,7 +155,7 @@ export async function searchProducts(
   }
 
   // Group prices by product → variant_id (or "__none__" for variant-less prices).
-  type PriceAgg = { best: number; count: number; locations: Set<string> };
+  type PriceAgg = { best: number; vendorIds: Set<string>; locations: Set<string> };
   const pricesByProductVariant = new Map<string, Map<string, PriceAgg>>();
   for (const r of priceRows) {
     const key = r.variant_id ?? "__none__";
@@ -167,9 +168,9 @@ export async function searchProducts(
     const price = Number(r.price_ghs);
     const loc = r.vendors?.location ?? "";
     if (!cur) {
-      perProduct.set(key, { best: price, count: 1, locations: new Set([loc]) });
+      perProduct.set(key, { best: price, vendorIds: new Set([r.vendor_id]), locations: new Set([loc]) });
     } else {
-      cur.count += 1;
+      cur.vendorIds.add(r.vendor_id);
       cur.locations.add(loc);
       if (price < cur.best) cur.best = price;
     }
@@ -220,14 +221,14 @@ export async function searchProducts(
 
     // Compute best matching price across the matching variants (or variantless).
     let best = Infinity;
-    let count = 0;
+    const vendorIds = new Set<string>();
     const locs = new Set<string>();
     if (allVariants.length === 0) {
       // Use legacy offers that have no variant attached.
       const agg = perVariantPrices.get("__none__");
       if (!agg) continue;
       best = agg.best;
-      count = agg.count;
+      agg.vendorIds.forEach((id) => vendorIds.add(id));
       agg.locations.forEach((l) => locs.add(l));
     } else {
       const considered = matchingVariants.length > 0 ? matchingVariants : allVariants;
@@ -235,10 +236,10 @@ export async function searchProducts(
         const agg = perVariantPrices.get(v.id);
         if (!agg) continue;
         if (agg.best < best) best = agg.best;
-        count += agg.count;
+        agg.vendorIds.forEach((id) => vendorIds.add(id));
         agg.locations.forEach((l) => locs.add(l));
       }
-      if (count === 0) continue;
+      if (vendorIds.size === 0) continue;
     }
 
     if (best < minP || best > maxP) continue;
@@ -276,7 +277,7 @@ export async function searchProducts(
       best_price: best,
       avg_30d: d?.avg_30d ?? null,
       discount_pct: d?.discount_pct ?? null,
-      vendor_count: count,
+      vendor_count: vendorIds.size,
       variant_label: pickedVariant
         ? Object.entries(pickedVariant.attributes ?? {}).map(([, v]) => v).filter(Boolean).join(" · ")
         : undefined,
