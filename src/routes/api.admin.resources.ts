@@ -10,7 +10,6 @@ import {
   jsonResponse,
   requireAdmin,
   withCsrfToken,
-  supabaseAdmin,
 } from "@/lib/admin-auth.server";
 
 const axisSchema = z.object({
@@ -180,10 +179,12 @@ export const Route = createFileRoute("/api/admin/resources")({
         const url = new URL(request.url);
         const resource = url.searchParams.get("resource");
         const q = url.searchParams.get("q")?.trim() ?? "";
-        const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit") ?? 100)));
-        const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0));
+        const requestedLimit = Number(url.searchParams.get("limit") ?? 100);
+        const limit = Number.isSafeInteger(requestedLimit) ? Math.min(500, Math.max(1, requestedLimit)) : 100;
+        const requestedOffset = Number(url.searchParams.get("offset") ?? 0);
+        const offset = Number.isSafeInteger(requestedOffset) ? Math.min(2_147_483_647 - limit, Math.max(0, requestedOffset)) : 0;
 
-        const sb = supabaseAdmin;
+        const sb = auth.ctx.db;
 
         if (resource === "products") {
           let query = sb.from("products").select("*", { count: "exact" }).order("created_at", { ascending: false });
@@ -247,33 +248,13 @@ export const Route = createFileRoute("/api/admin/resources")({
         }
 
         if (resource === "users") {
-          const page = Math.floor(offset / limit) + 1;
-          const { data: list, error: listErr } = await sb.auth.admin.listUsers({ page, perPage: limit });
-          if (listErr) return jsonResponse({ error: listErr.message }, 500);
-          const ids = list.users.map((u) => u.id);
-          const { data: roles } = await sb.from("user_roles").select("user_id, role").in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-          const rolesByUser = new Map<string, string[]>();
-          (roles ?? []).forEach((r) => {
-            const arr = rolesByUser.get(r.user_id) ?? [];
-            arr.push(r.role);
-            rolesByUser.set(r.user_id, arr);
+          const { data, error } = await sb.rpc("admin_list_users", {
+            page_offset: offset,
+            page_limit: limit,
+            email_query: q,
           });
-          const { data: alertsCounts } = await sb.from("price_alerts").select("user_id").in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-          const alertsByUser = new Map<string, number>();
-          (alertsCounts ?? []).forEach((a) => alertsByUser.set(a.user_id, (alertsByUser.get(a.user_id) ?? 0) + 1));
-          const filtered = q
-            ? list.users.filter((u) => u.email?.toLowerCase().includes(q.toLowerCase()))
-            : list.users;
-          const rows = filtered.map((u) => ({
-            id: u.id,
-            email: u.email ?? "",
-            created_at: u.created_at,
-            last_sign_in_at: u.last_sign_in_at ?? null,
-            roles: rolesByUser.get(u.id) ?? [],
-            alerts_count: alertsByUser.get(u.id) ?? 0,
-            email_confirmed: Boolean(u.email_confirmed_at),
-          }));
-          return jsonResponse({ rows, total: list.total ?? rows.length });
+          if (error) return jsonResponse({ error: "users_query_failed" }, 500);
+          return jsonResponse(data);
         }
 
         if (resource === "settings") {
@@ -397,7 +378,7 @@ export const Route = createFileRoute("/api/admin/resources")({
           }
           const { resource, action } = parsed.data;
           const payload = parsed.data.payload as Record<string, unknown>;
-          const sb = supabaseAdmin;
+          const sb = ctx.db;
 
         if (resource === "products") {
           if (action === "create") {

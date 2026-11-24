@@ -3,12 +3,12 @@
 // - requireCsrf: same-origin check. Bearer-auth APIs are CSRF-resistant by design
 //   (browsers do not auto-attach Authorization on cross-site requests), so a
 //   matching Origin/Referer is sufficient and removes the brittle token dance.
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database as GeneratedDatabase } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export function jsonResponse(data: unknown, status = 200, extraHeaders: HeadersInit = {}) {
-  const headers = new Headers({ "Content-Type": "application/json" });
+  const headers = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
   new Headers(extraHeaders).forEach((v, k) => headers.append(k, v));
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -19,12 +19,31 @@ function readBearer(req: Request): string | null {
   return h.slice(7).trim() || null;
 }
 
-export type AdminContext = { userId: string; email: string | null };
+type Database = GeneratedDatabase & {
+  public: {
+    Functions: {
+      admin_list_users: {
+        Args: { page_offset: number; page_limit: number; email_query: string };
+        Returns: { rows: unknown[]; total: number };
+      };
+      admin_dashboard_alerts: {
+        Args: Record<PropertyKey, never>;
+        Returns: { active: number; recent: unknown[] };
+      };
+    };
+  };
+};
+
+export type AdminContext = {
+  userId: string;
+  email: string | null;
+  db: SupabaseClient<Database>;
+};
 
 /**
  * Validate the bearer token and that the caller has the admin role.
  * Uses a user-scoped Supabase client so RLS / has_role() reflect the actual caller,
- * then returns an AdminContext that callers can use with supabaseAdmin for writes.
+ * and returns the same client for queries governed by the caller's permissions.
  */
 export async function requireAdmin(request: Request): Promise<
   { ok: true; ctx: AdminContext } | { ok: false; response: Response }
@@ -52,7 +71,7 @@ export async function requireAdmin(request: Request): Promise<
     return { ok: false, response: jsonResponse({ error: "forbidden" }, 403) };
   }
 
-  return { ok: true, ctx: { userId: u.user.id, email: u.user.email ?? null } };
+  return { ok: true, ctx: { userId: u.user.id, email: u.user.email ?? null, db: userClient } };
 }
 
 /**

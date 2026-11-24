@@ -1,7 +1,7 @@
 // REST: /api/admin/dashboard — aggregated analytics for the admin landing page.
 // Auth: Bearer <user_jwt>; user must be admin (validated via has_role under user session).
 import { createFileRoute } from "@tanstack/react-router";
-import { jsonResponse, requireAdmin, supabaseAdmin, withCsrfToken } from "@/lib/admin-auth.server";
+import { jsonResponse, requireAdmin, withCsrfToken } from "@/lib/admin-auth.server";
 
 export const Route = createFileRoute("/api/admin/dashboard")({
   server: {
@@ -10,21 +10,25 @@ export const Route = createFileRoute("/api/admin/dashboard")({
         const auth = await requireAdmin(request);
         if (!auth.ok) return auth.response;
 
-        const sb = supabaseAdmin;
+        const sb = auth.ctx.db;
         const since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
         const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
         const [
-          productsRes, vendorsRes, pricesRes, alertsActiveRes, clicks30Res, clicks7Res, profilesRes,
+          productsRes, vendorsRes, pricesRes, alertsRes, clicks30Res, clicks7Res, profilesRes,
         ] = await Promise.all([
           sb.from("products").select("id", { count: "exact", head: true }),
           sb.from("vendors").select("id", { count: "exact", head: true }),
           sb.from("prices").select("id", { count: "exact", head: true }),
-          sb.from("price_alerts").select("id", { count: "exact", head: true }).eq("active", true),
+          sb.rpc("admin_dashboard_alerts"),
           sb.from("click_events").select("id", { count: "exact", head: true }).gte("created_at", since30),
           sb.from("click_events").select("id", { count: "exact", head: true }).gte("created_at", since7),
           sb.from("profiles").select("id", { count: "exact", head: true }),
         ]);
+
+        if ([productsRes, vendorsRes, pricesRes, alertsRes, clicks30Res, clicks7Res, profilesRes].some((result) => result.error)) {
+          return jsonResponse({ error: "dashboard_query_failed" }, 500);
+        }
 
         const { data: labels } = await sb.from("deal_scores").select("label");
         const labelCounts: Record<string, number> = { great_deal: 0, fair: 0, overpriced: 0 };
@@ -61,11 +65,6 @@ export const Route = createFileRoute("/api/admin/dashboard")({
         });
         const dailyClicks = Array.from(dailyMap.entries()).map(([date, count]) => ({ date, count }));
 
-        const { data: recentAlerts } = await sb
-          .from("price_alerts")
-          .select("id, target_price_ghs, created_at, product_id, products(name, slug)")
-          .order("created_at", { ascending: false }).limit(5);
-
         const { count: staleCount } = await sb
           .from("prices").select("id", { count: "exact", head: true })
           .lt("last_updated", since7);
@@ -89,7 +88,7 @@ export const Route = createFileRoute("/api/admin/dashboard")({
             products: productsRes.count ?? 0,
             vendors: vendorsRes.count ?? 0,
             prices: pricesRes.count ?? 0,
-            activeAlerts: alertsActiveRes.count ?? 0,
+            activeAlerts: alertsRes.data?.active ?? 0,
             clicks30d: clicks30Res.count ?? 0,
             clicks7d: clicks7Res.count ?? 0,
             users: profilesRes.count ?? 0,
@@ -99,7 +98,7 @@ export const Route = createFileRoute("/api/admin/dashboard")({
           labelCounts,
           topVendors,
           dailyClicks,
-          recentAlerts: recentAlerts ?? [],
+          recentAlerts: alertsRes.data?.recent ?? [],
           scrape: {
             lastRunAt: lastRun?.started_at ?? null,
             lastStatus: lastRun?.status ?? null,
