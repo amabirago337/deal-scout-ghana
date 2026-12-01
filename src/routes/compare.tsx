@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabasePublic } from "@/integrations/supabase/public.server";
 import { formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Axis, Variant } from "@/lib/variants";
+import { normalizeAxes, type Axis, type Variant } from "@/lib/variants";
 
 const MAX_COMPARE = 3;
 
@@ -87,7 +87,7 @@ const getCompareData = createServerFn({ method: "GET" })
         name: product.name,
         brand: product.brand,
         image_url: product.image_url,
-        attribute_axes: ((product as unknown as { attribute_axes?: Axis[] | null }).attribute_axes ?? []) as Axis[],
+        attribute_axes: normalizeAxes((product as unknown as { attribute_axes?: unknown }).attribute_axes),
       },
       variants: (variantsData ?? []) as unknown as Variant[],
       offers,

@@ -1,3 +1,4 @@
+import { normalizeAxes } from "@/lib/variants";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Search, Trash2, Pencil, Loader2, Package, X } from "lucide-react";
@@ -79,8 +80,8 @@ function rowsToSpecsObject(rows: SpecRow[]): Record<string, unknown> {
   return out;
 }
 
-function axesToDrafts(axes: Axis[] | null | undefined): AxisDraft[] {
-  return (axes ?? []).map((a) => ({ slug: a.slug, name: a.name, valuesText: a.values.join(", ") }));
+function axesToDrafts(axes: unknown): AxisDraft[] {
+  return normalizeAxes(axes).map((a) => ({ slug: a.slug, name: a.name, valuesText: a.values.join(", ") }));
 }
 function draftsToAxes(drafts: AxisDraft[]): Axis[] {
   return drafts

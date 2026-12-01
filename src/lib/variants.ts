@@ -107,3 +107,56 @@ export function collectFacets(
   }
   return result;
 }
+
+function humanizeAxisKey(key: string): string {
+  const words = key.replace(/[_-]+/g, " ").trim();
+  return words.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function toValues(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" || typeof raw === "number" ? [raw] : [];
+  const out: string[] = [];
+  for (const v of list) {
+    if (typeof v !== "string" && typeof v !== "number") continue;
+    const s = String(v).trim();
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * Accepts any stored `attribute_axes` shape and returns canonical Axis[].
+ * - Canonical arrays `[{slug,name,values}]` are preserved (order kept).
+ * - Legacy object maps `{ platform: ["PS5","PS4"] }` become axes with readable labels.
+ * - null / malformed input yields [].
+ */
+export function normalizeAxes(input: unknown): Axis[] {
+  let raw = input;
+  if (typeof raw === "string") {
+    try { raw = JSON.parse(raw); } catch { return []; }
+  }
+  const out: Axis[] = [];
+  const seen = new Set<string>();
+  const push = (slugRaw: unknown, nameRaw: unknown, valuesRaw: unknown) => {
+    if (typeof slugRaw !== "string" && typeof nameRaw !== "string") return;
+    const base = typeof slugRaw === "string" && slugRaw.trim() ? slugRaw : String(nameRaw);
+    const slug = slugifyValue(base).replace(/-/g, "_") || "";
+    if (!slug || seen.has(slug)) return;
+    const name = typeof nameRaw === "string" && nameRaw.trim() ? nameRaw.trim() : humanizeAxisKey(base);
+    seen.add(slug);
+    out.push({ slug: typeof slugRaw === "string" && slugRaw.trim() ? slugRaw.trim() : slug, name, values: toValues(valuesRaw) });
+  };
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item === "object" && !Array.isArray(item)) {
+        const o = item as Record<string, unknown>;
+        push(o["slug"] ?? o["key"], o["name"] ?? o["label"], o["values"]);
+      }
+    }
+  } else if (raw && typeof raw === "object") {
+    for (const [key, values] of Object.entries(raw as Record<string, unknown>)) {
+      push(key, undefined, values);
+    }
+  }
+  return out;
+}

@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
-import { variantMatches, variantLabel, type Axis, type Variant } from "@/lib/variants";
+import { normalizeAxes, variantMatches, variantLabel, type Axis, type Variant } from "@/lib/variants";
 
 type VendorOffer = {
   id: string;
@@ -146,7 +146,7 @@ const getProductDetail = createServerFn({ method: "GET" })
         }
       : null;
 
-    const productAny = product as unknown as { attribute_axes?: Axis[] | null };
+    const productAny = product as unknown as { attribute_axes?: unknown };
     const result: ProductDetail = {
       id: product.id,
       slug: product.slug,
@@ -158,7 +158,7 @@ const getProductDetail = createServerFn({ method: "GET" })
       specs: Object.fromEntries(
         Object.entries((product.specs as Record<string, unknown>) ?? {}).map(([k, v]) => [k, String(v)])
       ),
-      attribute_axes: (productAny.attribute_axes ?? []) as Axis[],
+      attribute_axes: normalizeAxes(productAny.attribute_axes),
       variants: ((variantsRes.data ?? []) as Variant[]).map((v) => ({
         ...v,
         attributes: (v.attributes ?? {}) as Record<string, string>,

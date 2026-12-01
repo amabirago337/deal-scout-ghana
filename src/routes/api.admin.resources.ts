@@ -1,3 +1,4 @@
+import { normalizeAxes } from "@/lib/variants";
 // REST: /api/admin/resources
 // Consolidated admin CRUD endpoint. All requests require Bearer JWT and admin role.
 //
@@ -675,7 +676,7 @@ export const Route = createFileRoute("/api/admin/resources")({
               .maybeSingle();
             if (prodErr || !prod) return jsonResponse({ error: "product_not_found" }, 404);
             type Axis = { slug: string; name: string; values: string[] };
-            const axes = ((prod as { attribute_axes?: unknown }).attribute_axes as Axis[] | null) ?? [];
+            const axes = normalizeAxes((prod as { attribute_axes?: unknown }).attribute_axes);
             if (!Array.isArray(axes) || axes.length === 0) {
               return jsonResponse({ success: true, created: 0, skipped: 0, note: "no_axes" });
             }
