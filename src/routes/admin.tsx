@@ -32,6 +32,7 @@ const NAV: NavItem[] = [
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/categories", label: "Categories", icon: Tag },
   { to: "/admin/vendors", label: "Vendors", icon: Store },
+  { to: "/admin/vendor-claims", label: "Vendor requests", icon: Shield },
   { to: "/admin/prices", label: "Prices", icon: Tag },
   { to: "/admin/scrape-targets", label: "Scrape targets", icon: Bot },
   { to: "/admin/scrape-activity", label: "Scrape activity", icon: Activity },

@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Search, Bell, LayoutGrid, Flame, GitCompareArrows, Bookmark, ArrowRight } from "lucide-react";
+import { Search, Bell, LayoutGrid, Flame, GitCompareArrows, Bookmark, ArrowRight, Store } from "lucide-react";
 
 const navLinks = [
+  { to: "/vendor", label: "Sell on Deal Scout", icon: Store },
   { to: "/categories", label: "Categories", icon: LayoutGrid },
   { to: "/deals", label: "Deals", icon: Flame },
   { to: "/compare", label: "Compare", icon: GitCompareArrows },

@@ -17,6 +17,7 @@ import { Route as CompareRouteImport } from './routes/compare'
 import { Route as DealsRouteImport } from './routes/deals'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as VendorRouteImport } from './routes/vendor'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminClicksRouteImport } from './routes/admin.clicks'
@@ -28,11 +29,13 @@ import { Route as AdminScrapeTargetsRouteImport } from './routes/admin.scrape-ta
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSystemRouteImport } from './routes/admin.system'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminVendorClaimsRouteImport } from './routes/admin.vendor-claims'
 import { Route as AdminVendorsRouteImport } from './routes/admin.vendors'
 import { Route as ApiAdminRouteImport } from './routes/api.admin'
 import { Route as ApiAlertsRouteImport } from './routes/api.alerts'
 import { Route as ApiDealsRouteImport } from './routes/api.deals'
 import { Route as ApiSearchRouteImport } from './routes/api.search'
+import { Route as ApiVendorRouteImport } from './routes/api.vendor'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiAdminDashboardRouteImport } from './routes/api.admin.dashboard'
@@ -83,6 +86,11 @@ const SavedSearchesRoute = SavedSearchesRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendorRoute = VendorRouteImport.update({
+  id: '/vendor',
+  path: '/vendor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -140,6 +148,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVendorClaimsRoute = AdminVendorClaimsRouteImport.update({
+  id: '/vendor-claims',
+  path: '/vendor-claims',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminVendorsRoute = AdminVendorsRouteImport.update({
   id: '/vendors',
   path: '/vendors',
@@ -163,6 +176,11 @@ const ApiDealsRoute = ApiDealsRouteImport.update({
 const ApiSearchRoute = ApiSearchRouteImport.update({
   id: '/api/search',
   path: '/api/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVendorRoute = ApiVendorRouteImport.update({
+  id: '/api/vendor',
+  path: '/api/vendor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CategorySlugRoute = CategorySlugRouteImport.update({
@@ -230,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/deals': typeof DealsRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/search': typeof SearchRoute
+  '/vendor': typeof VendorRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
   '/admin/history': typeof AdminHistoryRoute
@@ -240,11 +259,13 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vendor-claims': typeof AdminVendorClaimsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/vendor': typeof ApiVendorRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -266,6 +287,7 @@ export interface FileRoutesByTo {
   '/deals': typeof DealsRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/search': typeof SearchRoute
+  '/vendor': typeof VendorRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
   '/admin/history': typeof AdminHistoryRoute
@@ -276,11 +298,13 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vendor-claims': typeof AdminVendorClaimsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/vendor': typeof ApiVendorRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/admin': typeof AdminIndexRoute
@@ -304,6 +328,7 @@ export interface FileRoutesById {
   '/deals': typeof DealsRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/search': typeof SearchRoute
+  '/vendor': typeof VendorRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/clicks': typeof AdminClicksRoute
   '/admin/history': typeof AdminHistoryRoute
@@ -314,11 +339,13 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vendor-claims': typeof AdminVendorClaimsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/api/admin': typeof ApiAdminRouteWithChildren
   '/api/alerts': typeof ApiAlertsRoute
   '/api/deals': typeof ApiDealsRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/vendor': typeof ApiVendorRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -343,6 +370,7 @@ export interface FileRouteTypes {
     | '/deals'
     | '/saved-searches'
     | '/search'
+    | '/vendor'
     | '/admin/categories'
     | '/admin/clicks'
     | '/admin/history'
@@ -353,11 +381,13 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/system'
     | '/admin/users'
+    | '/admin/vendor-claims'
     | '/admin/vendors'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
     | '/api/search'
+    | '/api/vendor'
     | '/category/$slug'
     | '/product/$slug'
     | '/admin/'
@@ -379,6 +409,7 @@ export interface FileRouteTypes {
     | '/deals'
     | '/saved-searches'
     | '/search'
+    | '/vendor'
     | '/admin/categories'
     | '/admin/clicks'
     | '/admin/history'
@@ -389,11 +420,13 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/system'
     | '/admin/users'
+    | '/admin/vendor-claims'
     | '/admin/vendors'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
     | '/api/search'
+    | '/api/vendor'
     | '/category/$slug'
     | '/product/$slug'
     | '/admin'
@@ -416,6 +449,7 @@ export interface FileRouteTypes {
     | '/deals'
     | '/saved-searches'
     | '/search'
+    | '/vendor'
     | '/admin/categories'
     | '/admin/clicks'
     | '/admin/history'
@@ -426,11 +460,13 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/system'
     | '/admin/users'
+    | '/admin/vendor-claims'
     | '/admin/vendors'
     | '/api/admin'
     | '/api/alerts'
     | '/api/deals'
     | '/api/search'
+    | '/api/vendor'
     | '/category/$slug'
     | '/product/$slug'
     | '/admin/'
@@ -454,10 +490,12 @@ export interface RootRouteChildren {
   DealsRoute: typeof DealsRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
   SearchRoute: typeof SearchRoute
+  VendorRoute: typeof VendorRoute
   ApiAdminRoute: typeof ApiAdminRouteWithChildren
   ApiAlertsRoute: typeof ApiAlertsRoute
   ApiDealsRoute: typeof ApiDealsRoute
   ApiSearchRoute: typeof ApiSearchRoute
+  ApiVendorRoute: typeof ApiVendorRoute
   CategorySlugRoute: typeof CategorySlugRoute
   ProductSlugRoute: typeof ProductSlugRoute
   ApiProductsSlugRoute: typeof ApiProductsSlugRouteWithChildren
@@ -521,6 +559,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendor': {
+      id: '/vendor'
+      path: '/vendor'
+      fullPath: '/vendor'
+      preLoaderRoute: typeof VendorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -600,6 +645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/vendor-claims': {
+      id: '/admin/vendor-claims'
+      path: '/vendor-claims'
+      fullPath: '/admin/vendor-claims'
+      preLoaderRoute: typeof AdminVendorClaimsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/vendors': {
       id: '/admin/vendors'
       path: '/vendors'
@@ -633,6 +685,13 @@ declare module '@tanstack/react-router' {
       path: '/api/search'
       fullPath: '/api/search'
       preLoaderRoute: typeof ApiSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vendor': {
+      id: '/api/vendor'
+      path: '/api/vendor'
+      fullPath: '/api/vendor'
+      preLoaderRoute: typeof ApiVendorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/category/$slug': {
@@ -726,6 +785,7 @@ interface AdminRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSystemRoute: typeof AdminSystemRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AdminVendorClaimsRoute: typeof AdminVendorClaimsRoute
   AdminVendorsRoute: typeof AdminVendorsRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -741,6 +801,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSystemRoute: AdminSystemRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AdminVendorClaimsRoute: AdminVendorClaimsRoute,
   AdminVendorsRoute: AdminVendorsRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
@@ -788,10 +849,12 @@ const rootRouteChildren: RootRouteChildren = {
   DealsRoute: DealsRoute,
   SavedSearchesRoute: SavedSearchesRoute,
   SearchRoute: SearchRoute,
+  VendorRoute: VendorRoute,
   ApiAdminRoute: ApiAdminRouteWithChildren,
   ApiAlertsRoute: ApiAlertsRoute,
   ApiDealsRoute: ApiDealsRoute,
   ApiSearchRoute: ApiSearchRoute,
+  ApiVendorRoute: ApiVendorRoute,
   CategorySlugRoute: CategorySlugRoute,
   ProductSlugRoute: ProductSlugRoute,
   ApiProductsSlugRoute: ApiProductsSlugRouteWithChildren,

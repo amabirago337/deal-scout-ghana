@@ -849,6 +849,138 @@ export type Database = {
           },
         ]
       }
+      vendor_claim_requests: {
+        Row: {
+          created_at: string
+          id: string
+          proof_note: string
+          requester_id: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewer_id: string | null
+          status: string
+          vendor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          proof_note?: string
+          requester_id: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          proof_note?: string
+          requester_id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_claim_requests_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_memberships: {
+        Row: {
+          created_at: string
+          id: string
+          role: string
+          status: string
+          user_id: string
+          vendor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: string
+          status?: string
+          user_id: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: string
+          status?: string
+          user_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_memberships_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_product_requests: {
+        Row: {
+          created_at: string
+          details: string
+          id: string
+          product_name: string
+          reference_url: string | null
+          requester_id: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewer_id: string | null
+          status: string
+          vendor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string
+          id?: string
+          product_name: string
+          reference_url?: string | null
+          requester_id: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          id?: string
+          product_name?: string
+          reference_url?: string | null
+          requester_id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_product_requests_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendors: {
         Row: {
           affiliate_tag: string | null
@@ -865,6 +997,7 @@ export type Database = {
           region: string | null
           slug: string
           trust_score: number
+          website_url: string | null
         }
         ComputedFields: never
         Insert: {
@@ -882,6 +1015,7 @@ export type Database = {
           region?: string | null
           slug: string
           trust_score?: number
+          website_url?: string | null
         }
         Update: {
           affiliate_tag?: string | null
@@ -898,6 +1032,7 @@ export type Database = {
           region?: string | null
           slug?: string
           trust_score?: number
+          website_url?: string | null
         }
         Relationships: []
       }
@@ -990,6 +1125,102 @@ export type Database = {
       unschedule_scrape_cron: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      vendor_create_profile: {
+        Args: {
+          p_district: string
+          p_email: string
+          p_landmark: string
+          p_location: string
+          p_logo_url: string
+          p_map_url: string
+          p_name: string
+          p_phone: string
+          p_region: string
+          p_website_url: string
+        }
+        Returns: string
+      }
+      vendor_request_product: {
+        Args: {
+          p_details?: string
+          p_product_name: string
+          p_reference_url?: string
+          p_vendor_id: string
+        }
+        Returns: string
+      }
+      vendor_require_identity: {
+        Args: { p_confirmed?: boolean }
+        Returns: string
+      }
+      vendor_review_claim: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: string }
+        Returns: undefined
+      }
+      vendor_review_product: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: string }
+        Returns: undefined
+      }
+      vendor_save_offer: {
+        Args: {
+          p_id?: string
+          p_in_stock: boolean
+          p_price: number
+          p_product_id: string
+          p_url: string
+          p_variant_id: string
+          p_vendor_id: string
+        }
+        Returns: string
+      }
+      vendor_submit_claim: {
+        Args: { p_proof_note?: string; p_vendor_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          proof_note: string
+          requester_id: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewer_id: string | null
+          status: string
+          vendor_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "vendor_claim_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      vendor_update_profile: {
+        Args: {
+          p_district: string
+          p_email: string
+          p_landmark: string
+          p_location: string
+          p_logo_url: string
+          p_map_url: string
+          p_name: string
+          p_phone: string
+          p_region: string
+          p_vendor_id: string
+          p_website_url: string
+        }
+        Returns: undefined
+      }
+      vendor_validate_profile: {
+        Args: {
+          p_email: string
+          p_location: string
+          p_logo_url: string
+          p_map_url: string
+          p_name: string
+          p_phone: string
+          p_website_url: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

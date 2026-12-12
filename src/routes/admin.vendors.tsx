@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Search, Trash2, Pencil, Loader2, Store, Tag, MapPin } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -46,6 +46,7 @@ const ADD_CITY_SENTINEL = "__add_city__";
 function VendorsAndBrandsAdmin() {
   return (
     <div className="space-y-4">
+      <Button asChild variant="outline"><Link to="/admin/vendor-claims">Review vendor claims and product requests</Link></Button>
       <Tabs defaultValue="vendors">
         <TabsList>
           <TabsTrigger value="vendors"><Store className="mr-1.5 h-4 w-4" /> Vendors</TabsTrigger>

@@ -48,6 +48,7 @@ export function SiteFooter() {
               Your account
             </h4>
             <ul className="space-y-2.5 text-sm font-medium">
+              <li><Link to="/vendor" className="text-primary-foreground/80 hover:text-pink">Sell on Deal Scout</Link></li>
               <li><Link to="/alerts" className="text-primary-foreground/80 hover:text-pink">Price alerts</Link></li>
               <li><Link to="/saved-searches" className="text-primary-foreground/80 hover:text-pink">Saved searches</Link></li>
             </ul>
