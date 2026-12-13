@@ -1,4 +1,6 @@
 import { Outlet, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { SiteHeader } from "../components/site-header";
 import { SiteFooter } from "../components/site-footer";
 import { Toaster } from "../components/ui/sonner";
@@ -31,10 +33,18 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "PriceWise Ghana — Compare prices, find the best deals" },
-      { name: "description", content: "Compare product prices across Ghana's top vendors. Find the best deals on phones, TVs, laptops, and more. Track prices and save." },
+      {
+        name: "description",
+        content:
+          "Compare product prices across Ghana's top vendors. Find the best deals on phones, TVs, laptops, and more. Track prices and save.",
+      },
       { name: "author", content: "PriceWise Ghana" },
       { property: "og:title", content: "PriceWise Ghana — Compare prices, find the best deals" },
-      { property: "og:description", content: "Compare product prices across Ghana's top vendors. Find the best deals on phones, TVs, laptops, and more." },
+      {
+        property: "og:description",
+        content:
+          "Compare product prices across Ghana's top vendors. Find the best deals on phones, TVs, laptops, and more.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -69,14 +79,17 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
+  const [queryClient] = useState(() => new QueryClient());
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <main className="flex-1">
-        <Outlet />
-      </main>
-      <SiteFooter />
-      <Toaster position="top-right" richColors />
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <div className="flex min-h-screen flex-col">
+        <SiteHeader />
+        <main className="flex-1">
+          <Outlet />
+        </main>
+        <SiteFooter />
+        <Toaster position="top-right" richColors />
+      </div>
+    </QueryClientProvider>
   );
 }
