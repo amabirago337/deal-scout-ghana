@@ -81,13 +81,14 @@ export async function vendorApi(request: Request): Promise<Response> {
         return respond({ claims: check(claims), products: check(products) });
       }
       if (mode !== "state") return respond({ error: "Unknown view" }, 400);
-      const memberships = check(
-        await db
-          .from("vendor_memberships")
-          .select("*,vendors(*)")
-          .eq("user_id", userId)
-          .eq("status", "active"),
-      );
+      const memberships =
+        check(
+          await db
+            .from("vendor_memberships")
+            .select("*,vendors(*)")
+            .eq("user_id", userId)
+            .eq("status", "active"),
+        ) ?? [];
       const vendorIds = memberships.map((membership) => membership.vendor_id);
       const [claims, productRequests] = await Promise.all([
         db
@@ -186,7 +187,8 @@ export async function vendorApi(request: Request): Promise<Response> {
             await db.rpc("vendor_save_offer", {
               p_vendor_id: input.vendor_id,
               p_product_id: input.product_id,
-              p_variant_id: input.variant_id,
+              // PostgREST accepts null here; generated RPC types do not express nullable UUID arguments.
+              p_variant_id: input.variant_id as string,
               p_price: input.price,
               p_url: input.url,
               p_in_stock: input.in_stock,
@@ -205,14 +207,15 @@ export async function vendorApi(request: Request): Promise<Response> {
             .maybeSingle(),
         );
         if (!member) return respond({ error: "Not your listing" }, 403);
-        const removed = check(
-          await db
-            .from("prices")
-            .delete()
-            .eq("id", input.id)
-            .eq("vendor_id", input.vendor_id)
-            .select("id"),
-        );
+        const removed =
+          check(
+            await db
+              .from("prices")
+              .delete()
+              .eq("id", input.id)
+              .eq("vendor_id", input.vendor_id)
+              .select("id"),
+          ) ?? [];
         if (!removed.length) return respond({ error: "Listing not found" }, 404);
         break;
       }
