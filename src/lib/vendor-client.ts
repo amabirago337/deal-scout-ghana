@@ -13,7 +13,9 @@ export async function vendorFetch<T>(query = "", input?: unknown): Promise<T> {
     },
     ...(input ? { body: JSON.stringify(input) } : {}),
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Unable to complete your request");
+  const result = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(result?.issues?.[0] || result?.error || "Unable to complete your request");
+  if (result === null) throw new Error("Unable to complete your request. Please try again.");
   return result as T;
 }

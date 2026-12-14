@@ -68,4 +68,28 @@ describe("offer ownership and input", () => {
       }).success,
     ).toBe(false);
   });
+  it("trims valid business emails before validating them", () => {
+    const result = vendorProfileSchema.safeParse({
+      name: "Shop",
+      email: " owner@shop.gh ",
+      phone: "0240000000",
+      location: "Accra",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.email).toBe("owner@shop.gh");
+  });
+  it("rejects missing required profile fields and overly long location details", () => {
+    const input = { name: "Shop", email: "owner@shop.gh", phone: "0240000000", location: "Accra" };
+    for (const field of ["name", "email", "phone", "location"])
+      expect(vendorProfileSchema.safeParse({ ...input, [field]: null }).success).toBe(false);
+    expect(vendorProfileSchema.safeParse({ ...input, region: "x".repeat(161) }).success).toBe(
+      false,
+    );
+    expect(vendorProfileSchema.safeParse({ ...input, district: "x".repeat(161) }).success).toBe(
+      false,
+    );
+    expect(vendorProfileSchema.safeParse({ ...input, landmark: "x".repeat(301) }).success).toBe(
+      false,
+    );
+  });
 });

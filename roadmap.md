@@ -1,4 +1,5 @@
-# Vendor portal
-- [x] Apply secure ownership, claims, product requests and offer validation migration.
-- [x] Add vendor onboarding, dashboard and admin moderation.
-- [x] Test security, UI, build and focused diff; commit without deployment.
+# Vendor feature completion
+- [ ] Finish account confirmation, onboarding handoffs, moderation feedback and resilient existing-listing edits.
+- [ ] Tighten vendor RPC input and listing identity validation without changing catalogue data.
+- [ ] Exercise vendor onboarding, claims, offers, moderation and isolation; run tests and checks, clean test records and commit.
+- [ ] Resolve public business phone privacy after the owner's decision.

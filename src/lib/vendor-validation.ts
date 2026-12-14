@@ -9,7 +9,7 @@ export const httpUrl = z
 export const optionalUrl = z.union([httpUrl, z.literal("")]).default("");
 export const vendorProfileSchema = z.object({
   name: z.string().trim().min(2).max(160),
-  email: z.email().trim().max(254),
+  email: z.string().trim().pipe(z.email().max(254)),
   phone: z.string().trim().min(3).max(60),
   location: z.string().trim().min(1).max(160),
   region: z.string().trim().max(160).default(""),

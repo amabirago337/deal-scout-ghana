@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Store, Plus, Package, ShieldCheck, Search, Pencil, Trash2, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { vendorFetch } from "@/lib/vendor-client";
+import { useVendorAccount } from "@/hooks/use-vendor-account";
 import {
   canInstantClaim,
   vendorProfileSchema,
@@ -94,33 +95,12 @@ function Status({ value }: { value: string }) {
 }
 
 export function VendorPortal() {
-  const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
+  const { user, ready, refreshAccount } = useVendorAccount();
   const cache = useQueryClient();
-  useEffect(() => {
-    let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (active) {
-        setUser(data.user);
-        setReady(true);
-      }
-    });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
-        setUser(session?.user ?? null);
-        if (event === "SIGNED_OUT") cache.removeQueries({ queryKey: ["vendor"] });
-      }
-    });
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
-  }, [cache]);
   async function signOut() {
     await cache.cancelQueries({ queryKey: ["vendor"] });
     cache.removeQueries({ queryKey: ["vendor"] });
     await supabase.auth.signOut();
-    setUser(null);
   }
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-8">
@@ -146,7 +126,7 @@ export function VendorPortal() {
           Loading your account…
         </Card>
       ) : user ? (
-        <VendorWorkspace key={user.id} user={user} />
+        <VendorWorkspace key={user.id} user={user} refreshAccount={refreshAccount} />
       ) : (
         <VendorAuth />
       )}
@@ -246,13 +226,32 @@ function VendorAuth() {
     </div>
   );
 }
-function VendorWorkspace({ user }: { user: User }) {
+function VendorWorkspace({
+  user,
+  refreshAccount,
+}: {
+  user: User;
+  refreshAccount: () => Promise<void>;
+}) {
   const cache = useQueryClient();
   const [dialog, setDialog] = useState<
     "claim" | "register" | "profile" | "listing" | "request" | null
   >(null);
   const [selectedId, setSelectedId] = useState("");
   const [editing, setEditing] = useState<Listing | null>(null);
+  const confirmation = useMutation({
+    mutationFn: async () => {
+      if (!user.email) throw new Error("Your account needs an email address.");
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: user.email,
+        options: { emailRedirectTo: `${window.location.origin}/vendor` },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => toast.success("Confirmation email sent. Check your inbox."),
+  });
+  const accountRefresh = useMutation({ mutationFn: refreshAccount });
   const data = useQuery({
     queryKey: ["vendor", user.id, "state"],
     queryFn: () => vendorFetch<PortalData>(),
@@ -296,9 +295,28 @@ function VendorWorkspace({ user }: { user: User }) {
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">Signed in as {user.email}</p>
       {!user.email_confirmed_at && (
-        <Card className="p-4" role="status">
-          Confirm your account email before registering a business or activating ownership.
-          Unmatched claims can be submitted for review.
+        <Card className="space-y-3 p-4">
+          <p role="status">
+            Confirm your account email before registering a business or activating ownership.
+            Unmatched claims can be submitted for review.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={confirmation.isPending}
+              onClick={() => confirmation.mutate()}
+            >
+              Resend confirmation email
+            </Button>
+            <Button
+              variant="outline"
+              disabled={accountRefresh.isPending}
+              onClick={() => accountRefresh.mutate()}
+            >
+              I’ve confirmed my email
+            </Button>
+          </div>
+          <ErrorNotice error={confirmation.error || accountRefresh.error} />
         </Card>
       )}
       {!vendor ? (
@@ -473,6 +491,11 @@ function VendorWorkspace({ user }: { user: User }) {
                 {claim.review_note && (
                   <p className="mt-2 text-sm text-muted-foreground">{claim.review_note}</p>
                 )}
+                {claim.status === "rejected" && (
+                  <Button variant="link" className="px-0" onClick={() => setDialog("claim")}>
+                    Submit a new ownership claim
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -497,6 +520,9 @@ function VendorWorkspace({ user }: { user: User }) {
               </li>
             ))}
           </ul>
+          <Button variant="link" className="mt-3 px-0" onClick={refresh}>
+            Refresh product request status
+          </Button>
         </Card>
       )}
       <Dialog
@@ -535,10 +561,16 @@ function VendorWorkspace({ user }: { user: User }) {
               user={user}
               vendor={dialog === "profile" ? vendor : undefined}
               onSuccess={close}
+              onClaim={() => setDialog("claim")}
             />
           )}
           {dialog === "listing" && vendor && (
-            <ListingForm vendorId={vendor.id} editing={editing} onSuccess={close} />
+            <ListingForm
+              vendorId={vendor.id}
+              editing={editing}
+              onSuccess={close}
+              onRequest={() => setDialog("request")}
+            />
           )}
           {dialog === "request" && vendor && (
             <ProductRequestForm vendorId={vendor.id} onSuccess={close} />
@@ -638,10 +670,12 @@ function ProfileForm({
   user,
   vendor,
   onSuccess,
+  onClaim,
 }: {
   user: User;
   vendor?: Vendor | null;
   onSuccess: () => Promise<void>;
+  onClaim: () => void;
 }) {
   const initial = { ...blankProfile, email: user.email || "" };
   if (vendor)
@@ -721,7 +755,12 @@ function ProfileForm({
           {!!duplicates.data?.length && (
             <div className="rounded-lg bg-secondary p-4 text-sm">
               <strong>Possible existing businesses</strong>
-              <p className="my-2">If one is yours, cancel and use “Claim an existing vendor”.</p>
+              <p className="my-2">
+                If one is yours, claim the existing business instead of registering it again.
+              </p>
+              <Button type="button" variant="outline" onClick={onClaim}>
+                Claim an existing vendor
+              </Button>
               <ul>
                 {duplicates.data.map((row) => (
                   <li key={row.id}>
@@ -748,10 +787,12 @@ function ListingForm({
   vendorId,
   editing,
   onSuccess,
+  onRequest,
 }: {
   vendorId: string;
   editing: Listing | null;
   onSuccess: () => Promise<void>;
+  onRequest: () => void;
 }) {
   const [q, setQ] = useState("");
   const [productId, setProductId] = useState(editing?.product_id || "");
@@ -768,7 +809,7 @@ function ListingForm({
   const variants = useQuery({
     queryKey: ["vendor", vendorId, "variants", productId],
     queryFn: () => vendorFetch<Variant[]>(`?mode=variants&product_id=${productId}`),
-    enabled: !!productId,
+    enabled: !!productId && !editing,
   });
   const mutation = useMutation({
     mutationFn: (input: unknown) => vendorFetch("", input),
@@ -795,7 +836,7 @@ function ListingForm({
           setLocalError(new Error(parsed.error.issues[0]?.message || "Check listing details"));
           return;
         }
-        if ((variants.data?.length || 0) > 0 && !variantId) {
+        if (!editing && (variants.data?.length || 0) > 0 && !variantId) {
           setLocalError(new Error("Select a real product variant"));
           return;
         }
@@ -841,13 +882,16 @@ function ListingForm({
             ))}
           </select>
           {products.data?.length === 0 && (
-            <p className="text-sm">
-              No products found. Close this form and use “Request a product”.
-            </p>
+            <div className="space-y-2 text-sm">
+              <p>No products found. Request the product for admin review.</p>
+              <Button type="button" variant="outline" onClick={onRequest}>
+                Request a product
+              </Button>
+            </div>
           )}
         </>
       )}
-      {!!productId && (
+      {!!productId && !editing && (
         <>
           <ErrorNotice error={variants.error} />
           {variants.isPending ? (
@@ -915,7 +959,9 @@ function ListingForm({
       <ErrorNotice error={localError || mutation.error} />
       <Button
         type="submit"
-        disabled={mutation.isPending || !productId || variants.isPending || variants.isError}
+        disabled={
+          mutation.isPending || !productId || (!editing && (variants.isPending || variants.isError))
+        }
       >
         {mutation.isPending ? "Saving…" : "Save listing"}
       </Button>

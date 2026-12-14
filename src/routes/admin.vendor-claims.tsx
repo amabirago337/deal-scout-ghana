@@ -5,6 +5,8 @@ import { vendorFetch } from "@/lib/vendor-client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useVendorAccount } from "@/hooks/use-vendor-account";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +45,7 @@ type ReviewRow = {
 };
 function VendorModeration() {
   const cache = useQueryClient();
+  const { user, ready } = useVendorAccount();
   const [review, setReview] = useState<{
     row: ReviewRow;
     type: "claim" | "product";
@@ -50,8 +53,9 @@ function VendorModeration() {
   } | null>(null);
   const [note, setNote] = useState("");
   const query = useQuery({
-    queryKey: ["vendor", "moderation"],
+    queryKey: ["vendor", user?.id, "moderation"],
     queryFn: () => vendorFetch<{ claims: ReviewRow[]; products: ReviewRow[] }>("?mode=moderation"),
+    enabled: ready && !!user,
   });
   const mutation = useMutation({
     mutationFn: () =>
@@ -62,12 +66,15 @@ function VendorModeration() {
         note,
       }),
     onSuccess: async () => {
+      toast.success("Review saved. The applicant can see your decision.");
       setReview(null);
       setNote("");
       await cache.invalidateQueries({ queryKey: ["vendor"] });
     },
   });
-  if (query.isPending)
+  if (ready && !user)
+    return <Card className="p-6">Sign in with an admin account to review vendor requests.</Card>;
+  if (!ready || query.isPending)
     return (
       <Card className="p-6" role="status">
         Loading vendor requests…
@@ -88,6 +95,14 @@ function VendorModeration() {
           Review ownership evidence carefully. Applicants must confirm their account email before
           approval.
         </p>
+        <Button
+          className="mt-3"
+          variant="outline"
+          disabled={query.isFetching}
+          onClick={() => query.refetch()}
+        >
+          Refresh requests
+        </Button>
       </div>
       {(
         [

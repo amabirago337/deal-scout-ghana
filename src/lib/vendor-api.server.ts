@@ -253,9 +253,41 @@ export async function vendorApi(request: Request): Promise<Response> {
   } catch (error) {
     const e = error as { code?: string; message?: string };
     // Only deliberate validation/authorization messages are returned, never database internals.
+    const safeMessages = new Set([
+      "Sign in required",
+      "Confirm your account email before continuing",
+      "Not your business",
+      "Not your listing",
+      "Admin access required",
+      "Business not found",
+      "Proof note is too long",
+      "This business already has an active owner",
+      "Business already has an owner",
+      "A matching business exists. Search and claim it instead.",
+      "A matching business exists. Choose a distinct business name.",
+      "Enter a business name, valid email, phone and city",
+      "URLs must use http or https",
+      "Region, district or landmark is too long",
+      "Invalid review",
+      "Request is no longer pending",
+      "Applicant must confirm account email first",
+      "Enter a product name and valid reference URL",
+      "Listing identity cannot be changed",
+      "Enter a positive price and http/https listing URL",
+      "Variant must belong to selected product",
+      "Select a product variant",
+      "This listing already exists; edit it instead",
+      "Invalid listing",
+      "Listing not found",
+      "Listing identity does not match this product",
+    ]);
     if (["22023", "23505", "42501", "28000"].includes(e.code || ""))
       return respond(
-        { error: e.message || "Request not allowed" },
+        {
+          error: safeMessages.has(e.message || "")
+            ? e.message
+            : "Request not allowed. Check your details and permissions.",
+        },
         e.code === "42501" ? 403 : e.code === "28000" ? 401 : 400,
       );
     console.error("Vendor request failed", e.code);

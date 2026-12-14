@@ -15,6 +15,13 @@
       "when": 1797049407347,
       "tag": "0001_vendor_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797237382356,
+      "tag": "0002_vendor_completion_validation",
+      "breakpoints": true
     }
   ]
 }
