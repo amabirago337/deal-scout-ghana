@@ -35,7 +35,7 @@ beforeEach(() => {
       Promise.resolve({ data: [], error: null }).then(resolve),
     maybeSingle: sdk.maybeSingle,
   };
-  for (const key of ["select", "eq", "in", "order", "limit", "ilike", "delete"])
+  for (const key of ["select", "eq", "in", "order", "limit", "ilike", "delete", "range"])
     chain[key] = vi.fn(() => chain);
   sdk.from.mockReturnValue(chain);
 });

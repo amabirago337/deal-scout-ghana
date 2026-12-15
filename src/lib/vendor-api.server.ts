@@ -103,15 +103,25 @@ export async function vendorApi(request: Request): Promise<Response> {
           .order("created_at", { ascending: false }),
       ]);
       // Existing prices become manageable through membership, never copied or reassigned.
-      const listings = vendorIds.length
-        ? check(
-            await db
-              .from("prices")
-              .select("*,products(name,slug),variants(sku,attributes)")
-              .in("vendor_id", vendorIds)
-              .order("last_updated", { ascending: false }),
-          )
-        : [];
+      const readListingPage = async (offset: number) =>
+        check(
+          await db
+            .from("prices")
+            .select("*,products(name,slug),variants(sku,attributes)")
+            .in("vendor_id", vendorIds)
+            .order("last_updated", { ascending: false })
+            .order("id")
+            .range(offset, offset + 199),
+        ) ?? [];
+      // The Data API caps each response; read every caller-owned offer, not just its first page.
+      const listings: Awaited<ReturnType<typeof readListingPage>> = [];
+      if (vendorIds.length) {
+        for (;;) {
+          const page = await readListingPage(listings.length);
+          if (!page.length) break;
+          listings.push(...page);
+        }
+      }
       return respond({
         memberships,
         claims: check(claims),
