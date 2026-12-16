@@ -144,7 +144,7 @@ function VendorAuth() {
         ? await supabase.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: window.location.origin },
+            options: { emailRedirectTo: `${window.location.origin}/vendor` },
           })
         : await supabase.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;

@@ -281,6 +281,7 @@ export async function vendorApi(request: Request): Promise<Response> {
       "Invalid review",
       "Request is no longer pending",
       "Applicant must confirm account email first",
+      "Another admin must approve your request",
       "Enter a product name and valid reference URL",
       "Listing identity cannot be changed",
       "Enter a positive price and http/https listing URL",

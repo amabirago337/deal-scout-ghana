@@ -93,7 +93,7 @@ function VendorModeration() {
         <h1 className="text-3xl font-bold">Vendor requests</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Review ownership evidence carefully. Applicants must confirm their account email before
-          approval.
+          approval. If you are the applicant, another admin must approve your request.
         </p>
         <Button
           className="mt-3"
@@ -185,7 +185,9 @@ function VendorModeration() {
             <DialogDescription>
               {review?.type === "product"
                 ? "Add the requested product through Products before marking this request approved. Approval alone does not create catalogue data."
-                : "Approval grants ownership of this business and access to all its existing listings."}
+                : review?.approve
+                  ? "Approval grants ownership of this business and access to all its existing listings."
+                  : "Rejection leaves business ownership and all existing listings unchanged."}
             </DialogDescription>
           </DialogHeader>
           {review?.type === "product" && (

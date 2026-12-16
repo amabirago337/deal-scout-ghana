@@ -133,6 +133,17 @@ describe("vendor API security", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "Not your business" });
   });
+  it("preserves the database rejection of an admin approving their own request", async () => {
+    sdk.rpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "Another admin must approve your request" },
+    });
+    const response = await vendorApi(
+      request({ action: "review-claim", request_id: other, approve: true }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Another admin must approve your request" });
+  });
   it("does not expose database permission or constraint details", async () => {
     sdk.rpc.mockResolvedValue({
       data: null,

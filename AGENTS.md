@@ -7,3 +7,4 @@
 - Vendor UI helpers stay in src/components and src/lib, while src/routes holds only route modules: preserve file-based route generation.
 - Vendor account transitions clear vendor queries, and moderation keys include the verified account ID: prevent cross-account cached private data.
 - Existing listing edits preserve their identity and do not depend on a fresh variant lookup: legacy offers remain manageable without reassignment.
+- Vendor review RPCs reject approval by the applicant even with an admin role: ownership review must remain independent.
