@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SiteHeader } from "../components/site-header";
 import { SiteFooter } from "../components/site-footer";
 import { Toaster } from "../components/ui/sonner";
+import { IntroSplash } from "../components/intro-splash";
 
 import appCss from "../styles.css?url";
 
@@ -49,8 +50,19 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    // Runs before first paint: the intro only plays on the home page, once per session.
+    scripts: [
+      {
+        children:
+          "(function(){try{if(location.pathname!=='/'||sessionStorage.getItem('ep-splash-seen'))document.documentElement.setAttribute('data-splash','skip')}catch(e){}})();",
+      },
+    ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2300331F'/%3E%3Ccircle cx='20' cy='15' r='11.5' fill='%23F4F4EF'/%3E%3Ccircle cx='20' cy='33' r='3.6' fill='%23F4B400'/%3E%3C/svg%3E" },
+      {
+        rel: "icon",
+        type: "image/svg+xml",
+        href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2300331F'/%3E%3Ccircle cx='20' cy='15' r='11.5' fill='%23F4F4EF'/%3E%3Ccircle cx='20' cy='33' r='3.6' fill='%23F4B400'/%3E%3C/svg%3E",
+      },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -73,6 +85,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <IntroSplash />
         {children}
         <Scripts />
       </body>
