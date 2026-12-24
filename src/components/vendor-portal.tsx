@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import type { User } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Store, Plus, Package, ShieldCheck, Search, Pencil, Trash2, LogOut } from "lucide-react";
@@ -109,7 +110,7 @@ export function VendorPortal() {
           <p className="mb-2 flex items-center gap-2 text-sm font-bold text-muted-foreground">
             <Store className="h-4 w-4" /> VENDOR PORTAL
           </p>
-          <h1 className="text-4xl font-bold tracking-tight">Sell on Deal Scout</h1>
+          <h1 className="text-4xl font-bold tracking-tight">Sell on Every Pesewa</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">
             Put your business on the map. Manage your offers and help shoppers across Ghana find
             you.
@@ -122,8 +123,8 @@ export function VendorPortal() {
         )}
       </div>
       {!ready ? (
-        <Card className="p-6" role="status">
-          Loading your account…
+        <Card className="p-6">
+          <PesewaLoader inline size={44} label="Loading your account…" />
         </Card>
       ) : user ? (
         <VendorWorkspace key={user.id} user={user} refreshAccount={refreshAccount} />
@@ -159,7 +160,7 @@ function VendorAuth() {
       <Card className="p-7">
         <h2 className="text-2xl font-bold">{signup ? "Create your account" : "Welcome back"}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Already a Deal Scout customer? Use the same email and password.
+          Already an Every Pesewa customer? Use the same email and password.
         </p>
         <form
           onSubmit={(event) => {
@@ -269,8 +270,8 @@ function VendorWorkspace({
   });
   if (data.isPending)
     return (
-      <Card className="p-6" role="status">
-        Loading your businesses and offers…
+      <Card className="p-6">
+        <PesewaLoader inline size={44} label="Loading your businesses and offers…" />
       </Card>
     );
   if (data.isError)
@@ -331,7 +332,7 @@ function VendorWorkspace({
           </Card>
           <Card className="p-6">
             <Plus className="h-7 w-7" />
-            <h2 className="mt-4 text-xl font-bold">New to Deal Scout?</h2>
+            <h2 className="mt-4 text-xl font-bold">New to Every Pesewa?</h2>
             <p className="my-3 text-sm text-muted-foreground">
               Register your business after checking that it isn’t already in our directory.
             </p>
@@ -620,7 +621,7 @@ function ClaimForm({ user, onSuccess }: { user: User; onSuccess: () => Promise<v
       />
       <ErrorNotice error={results.error} />
       {results.isPending ? (
-        <p role="status">Loading businesses…</p>
+        <PesewaLoader inline size={36} label="Loading businesses…" />
       ) : !results.data?.length ? (
         <p>No matching businesses. Try another name or register a new vendor.</p>
       ) : (
@@ -895,7 +896,7 @@ function ListingForm({
         <>
           <ErrorNotice error={variants.error} />
           {variants.isPending ? (
-            <p role="status">Loading variants…</p>
+            <PesewaLoader inline size={36} label="Loading variants…" />
           ) : !editing && !!variants.data?.length ? (
             <div>
               <Label htmlFor="listing-variant">Variant offered</Label>

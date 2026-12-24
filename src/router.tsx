@@ -1,6 +1,7 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createRouter, useRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { PesewaLoaderBlock } from "./components/pesewa-loader";
 
 function DefaultErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
@@ -61,6 +62,9 @@ export const getRouter = () => {
     context: {},
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    defaultPendingComponent: () => <PesewaLoaderBlock />,
+    defaultPendingMs: 250,
+    defaultPendingMinMs: 600,
     defaultErrorComponent: DefaultErrorComponent,
   });
 

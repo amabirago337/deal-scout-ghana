@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { Bell, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -131,7 +132,7 @@ export function AlertModal({ open, onClose, productId, productName, currentPrice
         </p>
 
         {authed === null ? (
-          <div className="mt-6 text-sm text-muted-foreground">Loading…</div>
+          <div className="mt-6"><PesewaLoader inline size={40} label="Loading…" /></div>
         ) : !authed ? (
           <form onSubmit={handleAuth} className="mt-5 space-y-3">
             <p className="text-sm text-muted-foreground">

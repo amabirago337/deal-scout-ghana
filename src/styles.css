@@ -5,14 +5,14 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * PriceWise Ghana — PriceRunner/Klarna-inspired design system.
- * Cream canvas, near-black plum ink, full-pill geometry, pastel accent blocks,
- * quirky bold display type over a neutral grotesque body.
+ * Every Pesewa design system.
+ * Deep cedi-green ink on a soft off-white canvas, one gold accent (the dropped dot),
+ * full-pill geometry, Sora display type over a neutral grotesque body.
  */
 
 @theme inline {
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Hanken Grotesk", ui-sans-serif, sans-serif;
+  --font-display: "Sora", "Hanken Grotesk", ui-sans-serif, sans-serif;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -42,10 +42,11 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
-  --color-pink: var(--pink);
-  --color-lilac: var(--lilac);
+  --color-gold: var(--gold);
+  --color-coin: var(--coin);
+  --color-sage: var(--sage);
   --color-mint: var(--mint);
-  --color-peach: var(--peach);
+  --color-sand: var(--sand);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -68,60 +69,61 @@
   --radius: 1.25rem;
 
   /* Canvas + ink */
-  --background: oklch(0.978 0.005 95);          /* cream #F9F8F5 */
-  --foreground: oklch(0.165 0.045 295);         /* plum-black #0B051D */
-  --surface: oklch(0.955 0.008 95);
-  --surface-elevated: oklch(1 0 0);
-  --card: oklch(1 0 0);
+  --background: #f4f4ef;                         /* off-white */
+  --foreground: #00331f;                         /* deep green ink */
+  --surface: #ebebe4;
+  --surface-elevated: #ffffff;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #ffffff;
   --popover-foreground: var(--foreground);
 
-  /* Actions are ink-on-cream, not blue */
-  --primary: oklch(0.165 0.045 295);
-  --primary-foreground: oklch(0.978 0.005 95);
-  --secondary: oklch(0.94 0.01 95);
+  /* Actions are deep green on off-white */
+  --primary: #00331f;
+  --primary-foreground: #f4f4ef;
+  --secondary: #e8eae1;
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.955 0.008 95);
-  --muted-foreground: oklch(0.48 0.03 295);
+  --muted: #ebebe4;
+  --muted-foreground: #4b6a5b;
 
-  /* Pastel brand blocks */
-  --pink: oklch(0.84 0.10 350);
-  --lilac: oklch(0.82 0.08 300);
-  --mint: oklch(0.90 0.09 158);
-  --peach: oklch(0.89 0.07 62);
+  /* Brand accents */
+  --coin: #00573a;                               /* the coin: dots, charts, links on light */
+  --gold: #f4b400;                               /* the dropped dot: one highlight per view */
+  --sage: #c4dccb;
+  --mint: #d3ebdd;
+  --sand: #f8e3a1;
 
-  --accent: oklch(0.84 0.10 350);               /* pink */
-  --accent-foreground: oklch(0.165 0.045 295);
+  --accent: #f4b400;
+  --accent-foreground: #00331f;
 
-  --success: oklch(0.46 0.13 158);
-  --success-foreground: oklch(0.98 0.01 158);
-  --warning: oklch(0.89 0.07 62);
-  --warning-foreground: oklch(0.24 0.05 62);
-  --destructive: oklch(0.53 0.21 12);
-  --destructive-foreground: oklch(0.98 0.005 95);
+  --success: #00573a;
+  --success-foreground: #f4f4ef;
+  --warning: #f8e3a1;
+  --warning-foreground: #4a3500;
+  --destructive: #b3261e;
+  --destructive-foreground: #fdf4f3;
 
-  --border: oklch(0.885 0.008 95);
-  --input: oklch(0.86 0.01 95);
-  --ring: oklch(0.165 0.045 295);
+  --border: #d9ddd1;
+  --input: #cdd3c6;
+  --ring: #00331f;
 
-  --chart-1: oklch(0.165 0.045 295);
-  --chart-2: oklch(0.46 0.13 158);
-  --chart-3: oklch(0.84 0.10 350);
-  --chart-4: oklch(0.82 0.08 300);
-  --chart-5: oklch(0.89 0.07 62);
+  --chart-1: #00331f;
+  --chart-2: #00573a;
+  --chart-3: #f4b400;
+  --chart-4: #7fae92;
+  --chart-5: #f8e3a1;
 
-  --sidebar: oklch(1 0 0);
+  --sidebar: #ffffff;
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: oklch(0.165 0.045 295);
-  --sidebar-primary-foreground: oklch(0.978 0.005 95);
-  --sidebar-accent: oklch(0.955 0.008 95);
+  --sidebar-primary: #00331f;
+  --sidebar-primary-foreground: #f4f4ef;
+  --sidebar-accent: #ebebe4;
   --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: oklch(0.885 0.008 95);
-  --sidebar-ring: oklch(0.165 0.045 295);
+  --sidebar-border: #d9ddd1;
+  --sidebar-ring: #00331f;
 
-  --shadow-card: 0 1px 0 0 oklch(0.885 0.008 95);
-  --shadow-lift: 0 10px 30px -14px oklch(0.165 0.045 295 / 0.28);
+  --shadow-card: 0 1px 0 0 #d9ddd1;
+  --shadow-lift: 0 10px 30px -14px rgb(0 51 31 / 0.34);
 }
 
 @layer base {
@@ -135,11 +137,11 @@
   }
   h1, h2, h3, .display {
     font-family: var(--font-display);
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    font-weight: 700;
+    letter-spacing: -0.04em;
   }
   .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
-  ::selection { background-color: var(--pink); color: var(--foreground); }
+  ::selection { background-color: var(--gold); color: var(--foreground); }
 }
 
 @layer utilities {
@@ -147,7 +149,7 @@
   .hero-glow { background: transparent; }
 }
 
-/* Pill primitives — PriceRunner geometry is fully rounded */
+/* Pill primitives: geometry is fully rounded, echoing the coin */
 @utility pill {
   border-radius: 9999px;
 }
@@ -174,4 +176,40 @@
 @utility tile-lift {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   &:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+}
+
+/*
+ * Every Pesewa loader (see components/pesewa-loader.tsx).
+ * "full": dots brighten in a wave radiating from the centre of the coin while the gold
+ * dot drops out of the notch, bounces and settles. "pulse": the whole coin breathes.
+ */
+@keyframes pw-wave {
+  0%, 100% { opacity: 0.25; transform: scale(0.78); }
+  45% { opacity: 1; transform: scale(1); }
+}
+@keyframes pw-drop {
+  0% { transform: translateY(-24px); opacity: 0; }
+  8% { transform: translateY(-24px); opacity: 1; animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.4); }
+  44% { transform: translateY(0); animation-timing-function: ease-out; }
+  54% { transform: translateY(-7px); animation-timing-function: ease-in; }
+  64% { transform: translateY(0); }
+  88% { transform: translateY(0); opacity: 1; }
+  96% { transform: translateY(0); opacity: 0; }
+  100% { transform: translateY(-24px); opacity: 0; }
+}
+@keyframes pw-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.pw-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pw-wave 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--d) * 1ms);
+}
+.pw-drop { animation: pw-drop 1.6s linear infinite; }
+.pw-pulse { animation: pw-pulse 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-dot, .pw-drop, .pw-pulse { animation: none; }
 }

@@ -92,8 +92,8 @@ export const Route = createFileRoute("/deals")({
     const cat = params.category && params.category !== "all" ? params.category : null;
     const count = loaderData?.deals.length ?? 0;
     const title = cat
-      ? `Today's ${cat} deals — ${count} price drops | PriceWise GH`
-      : `Today's Deals — Top ${count} price drops in Ghana | PriceWise GH`;
+      ? `Today's ${cat} deals — ${count} price drops | Every Pesewa`
+      : `Today's Deals — Top ${count} price drops in Ghana | Every Pesewa`;
     const description = cat
       ? `Best ${cat} deals in Ghana right now. ${count} products with verified price drops, sorted by discount.`
       : `${count} verified price drops across phones, TVs, laptops and appliances in Ghana — sorted by biggest discount.`;
@@ -277,7 +277,7 @@ function WhatsAppShareDeal({ deal, compact }: { deal: DealRow; compact?: boolean
     const url = `${origin}/product/${deal.slug}`;
     const text = `🔥 ${deal.name} just dropped to ${formatGHS(deal.best_price ?? 0)} (−${formatPercent(
       deal.discount_pct ?? 0
-    )}) on PriceWise GH:\n${url}`;
+    )}) on Every Pesewa:\n${url}`;
     setHref(`https://wa.me/?text=${encodeURIComponent(text)}`);
   }, [deal.slug, deal.name, deal.best_price, deal.discount_pct]);
 

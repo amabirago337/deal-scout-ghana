@@ -53,8 +53,8 @@ export const Route = createFileRoute("/categories")({
   component: CategoriesPage,
   head: () => ({
     meta: [
-      { title: "All categories — PriceWise Ghana" },
-      { name: "description", content: "Browse every category and subcategory tracked on PriceWise Ghana." },
+      { title: "All categories — Every Pesewa" },
+      { name: "description", content: "Browse every category and subcategory tracked on Every Pesewa." },
     ],
   }),
 });

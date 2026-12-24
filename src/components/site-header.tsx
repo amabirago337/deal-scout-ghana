@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import { Logo } from "./logo";
 import { Search, Bell, LayoutGrid, Flame, GitCompareArrows, Bookmark, ArrowRight, Store } from "lucide-react";
 
 const navLinks = [
-  { to: "/vendor", label: "Sell on Deal Scout", icon: Store },
+  { to: "/vendor", label: "Sell on Every Pesewa", icon: Store },
   { to: "/categories", label: "Categories", icon: LayoutGrid },
   { to: "/deals", label: "Deals", icon: Flame },
   { to: "/compare", label: "Compare", icon: GitCompareArrows },
@@ -14,11 +15,8 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 bg-background">
       <div className="mx-auto flex h-[72px] max-w-[1400px] items-center gap-4 px-4 sm:px-8">
-        <Link to="/" className="flex shrink-0 items-center gap-1 text-xl font-extrabold tracking-tighter">
-          <span className="display">PriceWise</span>
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-pink text-[11px] font-extrabold text-foreground">
-            GH
-          </span>
+        <Link to="/" aria-label="Every Pesewa home" className="flex shrink-0 items-center">
+          <Logo size={38} />
         </Link>
 
         <form action="/search" method="get" className="relative flex-1 sm:max-w-3xl">
@@ -26,7 +24,7 @@ export function SiteHeader() {
             name="q"
             type="search"
             placeholder="Search 1000s of products…"
-            className="h-12 w-full rounded-full border-[1.5px] border-foreground bg-card pl-5 pr-14 text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-4 focus:ring-pink/50"
+            className="h-12 w-full rounded-full border-[1.5px] border-foreground bg-card pl-5 pr-14 text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-4 focus:ring-gold/60"
           />
           <button
             type="submit"

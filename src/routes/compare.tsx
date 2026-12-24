@@ -110,7 +110,7 @@ export const Route = createFileRoute("/compare")({
   },
   head: () => ({
     meta: [
-      { title: "Compare variants — PriceWise GH" },
+      { title: "Compare variants — Every Pesewa" },
       { name: "description", content: "Pick up to 3 variants and compare prices side-by-side." },
     ],
   }),

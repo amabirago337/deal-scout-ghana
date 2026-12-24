@@ -1,4 +1,5 @@
 import { catalogPageHeaders } from "@/lib/catalog-cache";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -187,11 +188,11 @@ export const Route = createFileRoute("/product/$slug")({
   },
   head: ({ loaderData }) => {
     const p = loaderData;
-    if (!p) return { meta: [{ title: "Product not found — PriceWise GH" }] };
+    if (!p) return { meta: [{ title: "Product not found — Every Pesewa" }] };
     const best = p.offers[0]?.price_ghs;
     const title = best
-      ? `${p.name} price in Ghana — from ${formatGHS(best)} | PriceWise GH`
-      : `${p.name} — PriceWise GH`;
+      ? `${p.name} price in Ghana — from ${formatGHS(best)} | Every Pesewa`
+      : `${p.name} — Every Pesewa`;
     const description = `Compare ${p.name} prices across ${new Set(p.offers.map((offer) => offer.vendor_id)).size} Ghanaian vendors. ${p.deal ? `Best deal: ${formatPercent(p.deal.discount_pct)} below 30-day average.` : "Track price changes and find the best deal."}`;
 
     // Build schema.org Product JSON-LD
@@ -778,7 +779,7 @@ function WhatsAppShareButton({
       `💰 Best price: *${formatGHS(bestOffer.price_ghs)}* at ${bestOffer.vendor_name}${
         bestOffer.vendor_location ? ` (${bestOffer.vendor_location})` : ""
       }`,
-      `📊 Compare all Ghanaian vendors on PriceWise GH:`,
+      `📊 Compare all Ghanaian vendors on Every Pesewa:`,
       url,
     ];
     setHref(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`);
@@ -897,10 +898,8 @@ function PriceAlertSection({
 
   if (loading) {
     return (
-      <Card className="mt-4 p-5 text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Bell className="h-4 w-4" /> Loading price alerts…
-        </div>
+      <Card className="mt-4 p-5">
+        <PesewaLoader inline size={40} label="Loading price alerts…" />
       </Card>
     );
   }
@@ -1053,7 +1052,7 @@ function PriceAlertSection({
 }
 
 // Append the vendor's affiliate tag to outbound URLs so the partner attributes
-// the click (and any resulting sale) back to PriceWise GH.
+// the click (and any resulting sale) back to Every Pesewa.
 function buildAffiliateUrl(offer: VendorOffer): string {
   if (!offer.affiliate_tag) return offer.product_url;
   try {

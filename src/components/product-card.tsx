@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { LazyImage } from "@/components/lazy-image";
 import { formatGHS, formatPercent } from "@/lib/format";
 
 export type ProductCardData = {
@@ -26,10 +27,9 @@ export function ProductCard({ p }: { p: ProductCardData }) {
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-card p-5">
         {p.image_url ? (
-          <img
+          <LazyImage
             src={p.image_url}
             alt={p.name}
-            loading="lazy"
             className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]"
           />
         ) : (

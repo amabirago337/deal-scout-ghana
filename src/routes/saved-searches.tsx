@@ -3,6 +3,7 @@
 // emailed or sent via WhatsApp (number stored on profile). Sender is a future
 // worker; this page handles CRUD + queues. WhatsApp banner is shown until the
 // provider is provisioned.
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Bell, BellOff, MessageCircle, Mail, Trash2, LogOut, Search } from "lucide-react";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/saved-searches")({
   component: SavedSearchesPage,
   head: () => ({
     meta: [
-      { title: "Saved search alerts — PriceWise GH" },
+      { title: "Saved search alerts — Every Pesewa" },
       { name: "description", content: "Save a search and get pinged when any matching variant hits your target price." },
       { name: "robots", content: "noindex,follow" },
     ],
@@ -83,7 +84,7 @@ function SavedSearchesPage() {
       </div>
 
       {loading ? (
-        <Card className="mt-6 p-6 text-sm text-muted-foreground">Loading…</Card>
+        <Card className="mt-6 p-6"><PesewaLoader inline size={44} label="Loading…" /></Card>
       ) : !user ? (
         <Card className="mt-6 p-6">
           <p className="text-sm text-muted-foreground">
@@ -163,7 +164,7 @@ function SavedSearchesList({ user }: { user: User }) {
       <Separator className="my-6" />
 
       {loading ? (
-        <Card className="p-6 text-sm text-muted-foreground">Loading saved searches…</Card>
+        <Card className="p-6"><PesewaLoader inline size={44} label="Loading saved searches…" /></Card>
       ) : rows.length === 0 ? (
         <Card className="p-8 text-center">
           <Search className="mx-auto h-8 w-8 text-muted-foreground" />

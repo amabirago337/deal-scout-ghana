@@ -32,14 +32,15 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "PriceWise Ghana — Compare prices, find the best deals" },
+      { title: "Every Pesewa — Compare prices, find the best deals" },
+      { name: "theme-color", content: "#00331f" },
       {
         name: "description",
         content:
           "Compare product prices across Ghana's top vendors. Find the best deals on phones, TVs, laptops, and more. Track prices and save.",
       },
-      { name: "author", content: "PriceWise Ghana" },
-      { property: "og:title", content: "PriceWise Ghana — Compare prices, find the best deals" },
+      { name: "author", content: "Every Pesewa" },
+      { property: "og:title", content: "Every Pesewa — Compare prices, find the best deals" },
       {
         property: "og:description",
         content:
@@ -49,12 +50,13 @@ export const Route = createRootRoute({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
+      { rel: "icon", type: "image/svg+xml", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2300331F'/%3E%3Ccircle cx='20' cy='15' r='11.5' fill='%23F4F4EF'/%3E%3Ccircle cx='20' cy='33' r='3.6' fill='%23F4B400'/%3E%3C/svg%3E" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap",
       },
       { rel: "preconnect", href: "https://images.unsplash.com" },
     ],

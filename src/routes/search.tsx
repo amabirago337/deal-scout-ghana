@@ -50,8 +50,8 @@ export const Route = createFileRoute("/search")({
     const q = params.q?.trim();
     const total = loaderData?.total ?? 0;
     const title = q
-      ? `${q} — ${total} results | PriceWise GH`
-      : "Search products — PriceWise GH";
+      ? `${q} — ${total} results | Every Pesewa`
+      : "Search products — Every Pesewa";
     const description = q
       ? `Compare ${total} ${q} products across Ghanaian vendors. Filter by brand, price, condition, storage, and location.`
       : "Search and compare prices across Ghana's top vendors. Filter by brand, price, and location.";

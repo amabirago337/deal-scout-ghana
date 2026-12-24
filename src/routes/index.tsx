@@ -1,4 +1,6 @@
 import { catalogPageHeaders } from "@/lib/catalog-cache";
+import { LazyImage } from "@/components/lazy-image";
+import { PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { Await, createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { Suspense, useRef, useState } from "react";
@@ -106,7 +108,7 @@ export const Route = createFileRoute("/")({
   component: HomePage,
   head: () => ({
     meta: [
-      { title: "PriceWise Ghana — Compare prices, find the best deals" },
+      { title: "Every Pesewa — Compare prices, find the best deals" },
       { name: "description", content: "Compare phones, TVs, laptops, and appliances across Ghana's top vendors. Track prices and save more." },
     ],
   }),
@@ -119,7 +121,7 @@ const CATEGORY_CARD_WIDTH = 160; // px
 const HOME_HIDDEN_CATEGORIES = ["beauty"];
 const HOME_PINNED_CATEGORIES = ["mobile-devices"];
 
-const TILE_TINTS = ["bg-pink", "bg-lilac", "bg-mint", "bg-peach", "bg-secondary"] as const;
+const TILE_TINTS = ["bg-gold", "bg-sage", "bg-mint", "bg-sand", "bg-secondary"] as const;
 
 function HomePage() {
   const { home } = Route.useLoaderData();
@@ -140,7 +142,7 @@ function HomePage() {
               <h1 className="mt-6 text-[2.5rem] leading-[0.95] sm:text-6xl">
                 Compare prices.
                 <br />
-                <span className="text-pink">Never overpay</span> again.
+                <span className="text-gold">Never overpay</span> again.
               </h1>
               <p className="mt-5 max-w-lg text-base leading-relaxed text-primary-foreground/70">
                 Search thousands of products from Ghana&apos;s leading vendors — every variant, every
@@ -153,7 +155,7 @@ function HomePage() {
                 name="q"
                 type="search"
                 placeholder="Try iPhone 17 Pro, Hisense 50&quot; TV…"
-                className="h-14 w-full rounded-full bg-card pl-6 pr-16 text-[15px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-4 focus:ring-pink/60"
+                className="h-14 w-full rounded-full bg-card pl-6 pr-16 text-[15px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-4 focus:ring-gold/60"
               />
               <button
                 type="submit"
@@ -179,7 +181,7 @@ function HomePage() {
             </div>
             <Link
               to="/deals"
-              className="tile-lift flex flex-col justify-between rounded-2xl bg-pink p-7 text-foreground sm:p-8"
+              className="tile-lift flex flex-col justify-between rounded-2xl bg-gold p-7 text-foreground sm:p-8"
             >
               <div className="text-xs font-bold uppercase tracking-[0.14em]">Today&apos;s drops</div>
               <div className="display mt-6 text-3xl leading-tight sm:text-4xl">
@@ -193,7 +195,7 @@ function HomePage() {
         </div>
       </section>
 
-      <Suspense fallback={<div className="min-h-64" aria-hidden="true" />}>
+      <Suspense fallback={<PesewaLoaderBlock label="Finding today's best prices…" />}>
         <Await promise={home}>{(data) => <HomeCatalog data={data} />}</Await>
       </Suspense>
 
@@ -207,7 +209,7 @@ function HomePage() {
           ].map((s, i) => (
             <div
               key={s.n}
-              className={`rounded-2xl p-7 sm:p-8 ${i === 1 ? "bg-lilac text-foreground" : "bg-card border border-border"}`}
+              className={`rounded-2xl p-7 sm:p-8 ${i === 1 ? "bg-sage text-foreground" : "bg-card border border-border"}`}
             >
               <div className="tabular display text-4xl opacity-30">{s.n}</div>
               <h3 className="mt-4 text-xl">{s.t}</h3>
@@ -363,10 +365,9 @@ function HomeCatalog({ data }: { data: Awaited<ReturnType<typeof loadHomeData>> 
                 >
                   <div className="relative aspect-[4/3] overflow-hidden p-5">
                     {product.image_url && (
-                      <img
+                      <LazyImage
                         src={product.image_url}
                         alt={product.name}
-                        loading="lazy"
                         className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]"
                       />
                     )}

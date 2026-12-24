@@ -49,7 +49,7 @@ export const Route = createFileRoute("/category/$slug")({
   head: ({ loaderData }) => {
     const name = loaderData?.category.name ?? "Category";
     const count = loaderData?.results.total ?? 0;
-    const title = `${name} in Ghana — Compare ${count} prices | PriceWise GH`;
+    const title = `${name} in Ghana — Compare ${count} prices | Every Pesewa`;
     const description = `Compare ${name.toLowerCase()} prices across Ghana's top vendors. Filter by brand, price, condition and location. ${count} products listed.`;
 
     const itemList = {

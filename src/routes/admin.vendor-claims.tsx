@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { vendorFetch } from "@/lib/vendor-client";
@@ -18,12 +19,12 @@ export const Route = createFileRoute("/admin/vendor-claims")({
   component: VendorModeration,
   head: () => ({
     meta: [
-      { title: "Vendor requests — Deal Scout admin" },
+      { title: "Vendor requests — Every Pesewa admin" },
       {
         name: "description",
         content: "Review private vendor ownership claims and catalogue requests.",
       },
-      { property: "og:title", content: "Vendor requests — Deal Scout" },
+      { property: "og:title", content: "Vendor requests — Every Pesewa" },
       { property: "og:description", content: "Admin vendor moderation." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -76,8 +77,8 @@ function VendorModeration() {
     return <Card className="p-6">Sign in with an admin account to review vendor requests.</Card>;
   if (!ready || query.isPending)
     return (
-      <Card className="p-6" role="status">
-        Loading vendor requests…
+      <Card className="p-6">
+        <PesewaLoader inline size={44} label="Loading vendor requests…" />
       </Card>
     );
   if (query.isError)

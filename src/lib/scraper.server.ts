@@ -84,7 +84,7 @@ async function scrapeWithFetch(input: ScrapeInput): Promise<ScrapeResult> {
   const res = await fetch(input.url, {
     headers: {
       "User-Agent":
-        "Mozilla/5.0 (compatible; PriceWiseGH-Bot/1.0; +https://pricewise.gh/bot)",
+        "Mozilla/5.0 (compatible; EveryPesewaBot/1.0)",
       Accept: "text/html,application/xhtml+xml",
     },
     redirect: "follow",

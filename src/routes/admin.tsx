@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { useEffect, useState } from "react";
 import {
   Shield, LayoutDashboard, Package, Store, Tag, History, MousePointerClick,
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/admin")({
   component: AdminLayout,
   head: () => ({
     meta: [
-      { title: "Admin — PriceWise GH" },
+      { title: "Admin — Every Pesewa" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
@@ -109,7 +110,7 @@ function AdminLayout() {
   if (authLoading) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <Card className="p-6 text-sm text-muted-foreground">Loading admin…</Card>
+        <Card className="p-6"><PesewaLoader inline size={44} label="Loading admin…" /></Card>
       </div>
     );
   }

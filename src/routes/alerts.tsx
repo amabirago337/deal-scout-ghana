@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { LazyImage } from "@/components/lazy-image";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Trash2, LogOut, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +16,7 @@ export const Route = createFileRoute("/alerts")({
   component: AlertsPage,
   head: () => ({
     meta: [
-      { title: "Price Alerts — PriceWise GH" },
+      { title: "Price Alerts — Every Pesewa" },
       { name: "description", content: "Track products and get an email the moment a vendor in Ghana drops the price below your target." },
       { name: "robots", content: "noindex,follow" },
     ],
@@ -77,7 +79,7 @@ function AlertsPage() {
       </div>
 
       {loading ? (
-        <Card className="mt-6 p-6 text-sm text-muted-foreground">Loading…</Card>
+        <Card className="mt-6 p-6"><PesewaLoader inline size={44} label="Loading…" /></Card>
       ) : !user ? (
         <AuthCard />
       ) : (
@@ -239,7 +241,7 @@ function AlertsList({ user }: { user: User }) {
   };
 
   if (loading) {
-    return <Card className="mt-6 p-6 text-sm text-muted-foreground">Loading your alerts…</Card>;
+    return <Card className="mt-6 p-6"><PesewaLoader inline size={44} label="Loading your alerts…" /></Card>;
   }
 
   if (alerts.length === 0) {
@@ -268,7 +270,7 @@ function AlertsList({ user }: { user: User }) {
               className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-elevated"
             >
               {a.product?.image_url ? (
-                <img src={a.product.image_url} alt={a.product.name} className="h-full w-full object-cover" loading="lazy" />
+                <LazyImage src={a.product.image_url} alt={a.product.name} className="h-full w-full object-cover" />
               ) : null}
             </Link>
             <div className="min-w-0 flex-1">

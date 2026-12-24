@@ -1,4 +1,4 @@
-# Deal Scout Ghana
+# Every Pesewa
 
 You are a senior full-stack engineer, product architect, and growth-focused startup builder.
 

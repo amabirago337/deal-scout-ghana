@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { useEffect, useState, useCallback } from "react";
 import {
   BarChart3, Package, Store, Tag, Users, MousePointerClick, Bell, AlertTriangle, PackageX, Sparkles, Server, UserPlus, Shield, Bot,
@@ -98,13 +99,13 @@ function DashboardPage() {
     }
   };
 
-  if (loading) return <Card className="p-6 text-sm text-muted-foreground">Loading dashboard…</Card>;
+  if (loading) return <Card className="p-6"><PesewaLoader inline size={44} label="Loading dashboard…" /></Card>;
 
   // Bootstrap state — no admins exist yet
   if (!data && adminCount === 0) {
     return (
       <div className="space-y-4">
-        <Header title="Welcome to PriceWise admin" subtitle="No admins exist yet — claim the first slot below." />
+        <Header title="Welcome to Every Pesewa admin" subtitle="No admins exist yet — claim the first slot below." />
         <Card className="border-primary/40 bg-primary/5 p-5">
           <div className="flex items-center gap-2 font-semibold">
             <Shield className="h-4 w-4 text-primary" /> Claim first admin

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PesewaLoader, PesewaLoaderBlock } from "@/components/pesewa-loader";
 import { useEffect, useState, useCallback } from "react";
 import { Key, RefreshCw, PlayCircle, AlertCircle, CheckCircle2, Clock, Server, Bot } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,7 +53,7 @@ function SystemPage() {
     finally { setBusy(null); }
   };
 
-  if (!status) return <Card className="p-6 text-sm text-muted-foreground">Loading…</Card>;
+  if (!status) return <Card className="p-6"><PesewaLoader inline size={44} label="Loading…" /></Card>;
 
   return (
     <div className="space-y-4">
